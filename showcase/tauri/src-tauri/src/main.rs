@@ -595,6 +595,16 @@ fn panel_hide(app: AppHandle) {
     hide_panel(&app, "panel");
 }
 
+/// Resizes the panel window cleanly while keeping it anchored near the tray icon and inside the screen bounds.
+#[tauri::command]
+fn panel_resize(app: AppHandle, width: f64, height: f64) {
+    let Some(w) = app.get_webview_window(PANEL_LABEL) else { return };
+    let rect = app.tray_by_id("jarvis").and_then(|t| t.rect().ok().flatten());
+    let cw = if width.is_finite() { width.clamp(420.0, 1180.0) } else { PANEL_W };
+    let ch = if height.is_finite() { height.clamp(420.0, 820.0) } else { PANEL_H };
+    PANEL_FROM_BOTTOM.store(place_panel_sized(&app, &w, rect, cw, ch), Ordering::SeqCst);
+}
+
 /// The panel's "Choose folder…" (the second brain): the system's folder dialog, opened from Rust so the webview needs no
 /// dialog permission. The chosen folder's full path, or None when it's cancelled. Async, so the wait isn't on the
 /// main thread (the dialog itself runs there).
@@ -805,6 +815,10 @@ fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
 /// Right under the icon in the menu bar (macOS, or a taskbar at the top), right above it in a taskbar at the
 /// bottom (Windows), kept inside the screen's usable area. True when it's above the icon.
 fn place_panel(app: &AppHandle, w: &WebviewWindow, rect: Option<tauri::Rect>) -> bool {
+    place_panel_sized(app, w, rect, PANEL_W, PANEL_H)
+}
+
+fn place_panel_sized(app: &AppHandle, w: &WebviewWindow, rect: Option<tauri::Rect>, target_w: f64, target_h: f64) -> bool {
     let icon = rect.map(|r| {
         let p = r.position.to_physical::<f64>(1.0);
         let z = r.size.to_physical::<f64>(1.0);
@@ -823,8 +837,8 @@ fn place_panel(app: &AppHandle, w: &WebviewWindow, rect: Option<tauri::Rect>) ->
     let (ax, ay, aw, ah) = (wa.position.x as f64, wa.position.y as f64, wa.size.width as f64, wa.size.height as f64);
     let gap = 6.0 * s;
     let margin = 8.0 * s;
-    let h = (PANEL_H * s).min(ah - 2.0 * margin);
-    let pw = PANEL_W * s;
+    let h = (target_h * s).min(ah - 2.0 * margin);
+    let pw = (target_w * s).min(aw - 2.0 * margin);
     set_panel_size(w, pw, h, s);
     let (cx, y, above) = match icon {
         Some((x, y, iw, ih)) if y + ih / 2.0 < ay + ah / 2.0 => (x + iw / 2.0, (y + ih).max(ay) + gap, false),
@@ -1932,7 +1946,7 @@ fn main() {
         .manage(HighlightChord(Mutex::new(vec!["control".into(), "command".into()])))
         .manage(VoiceModel(Mutex::new(None)))
         .manage(PermGuide(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, panel_hide, pick_folder, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
+        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, panel_hide, panel_resize, pick_folder, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
         .on_menu_event(|app, e| match e.id.as_ref() {
             "quit" => app.exit(0),
             "restart" => spawn_sidecar(app),

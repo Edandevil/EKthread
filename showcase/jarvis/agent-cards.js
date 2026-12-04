@@ -68,9 +68,11 @@
       ctx.globalAlpha *= fade;
       G.chrome(ctx, x, y, Math.max(16, w * e), Math.max(16, L.h * e));
       if (a > 0) {
-        ctx.fillStyle = 'rgba(120,255,226,0.06)'; ctx.fillRect(x + 2, y + 2, w - 4, 24);
-        ctx.fillStyle = G.DEEP; ctx.fillRect(x + 2, y + 26, w - 4, 1);
-        [0, 1].forEach((k) => { ctx.fillStyle = k ? G.DEEP : G.ACC; ctx.fillRect(x + 12 + k * 12, y + 11, 5, 5); });
+        ctx.save(); ctx.beginPath(); ctx.rect(x + 1, y + 1, w - 2, L.h - 2); ctx.clip();
+        ctx.fillStyle = 'rgba(94,242,214,0.06)'; ctx.fillRect(x + 2, y + 2, w - 4, 24);
+        ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(x + 2, y + 26, w - 4, 1);
+        [0, 1].forEach((k) => { ctx.fillStyle = k ? G.DEEP : G.ACC; ctx.beginPath(); ctx.arc(x + 14 + k * 11, y + 13.5, 2.8, 0, Math.PI * 2); ctx.fill(); });
+        ctx.restore();
         G.typed(ctx, this.head, x + w / 2, y + 14, HEAD, G.DIM, a / 0.4, { anchor: 'middle' });
         const steps = this.steps ?? [], done = steps.filter((s) => s.state === 'ok' || s.state === 'bad').length;
         G.typed(ctx, `${done} of ${steps.length}`, x + w - 14, y + 14, HEAD, G.DIM, 1, { anchor: 'end' });

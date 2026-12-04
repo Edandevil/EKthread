@@ -21,103 +21,90 @@
   if (typeof document === 'undefined') return;
 
   const css = `
-.ah-col { position: fixed; left: 0; top: 0; z-index: 5; width: 300px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; will-change: transform; }
-.ah, .ahs { --ink: #e8fffa; --ink-2: #b4d8d1; --ink-3: #8ab8b0; --accent: #78ffe2; --line-hi: #2f7c74; --line-hot: #4fbfa9; --note: #e9a196;
-  --s: 2px; --ease: cubic-bezier(.2, .8, .2, 1);
-  --notch: polygon(
-    calc(var(--s) * 2) 0, calc(100% - var(--s) * 2) 0, calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s)) var(--s),
-    calc(100% - var(--s)) calc(var(--s) * 2), 100% calc(var(--s) * 2), 100% calc(100% - var(--s) * 2),
-    calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s)) calc(100% - var(--s)),
-    calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--s) * 2) 100%, calc(var(--s) * 2) 100%,
-    calc(var(--s) * 2) calc(100% - var(--s)), var(--s) calc(100% - var(--s)), var(--s) calc(100% - var(--s) * 2),
-    0 calc(100% - var(--s) * 2), 0 calc(var(--s) * 2), var(--s) calc(var(--s) * 2), var(--s) var(--s), calc(var(--s) * 2) var(--s));
-  pointer-events: auto; cursor: default; box-sizing: border-box; padding: 2px; background: var(--line-hot); color: #051214; clip-path: var(--notch);
-  font: 400 12px/1.45 "Martian Mono", "Jarvis Arabic", ui-monospace, Menlo, monospace;
-  filter: drop-shadow(0 0 10px rgba(120, 255, 226, .18)) drop-shadow(0 8px 22px rgba(0, 0, 0, .45)); }
-.ah-in, .ahs-in { background: rgba(5, 18, 20, .97); color: var(--ink); clip-path: var(--notch); }
-/* Panels unfold on the way in and only dissolve on the way out: the entrance is a one-way keyframe, the exit
-   is just the opacity transition (260 ms). */
+.ah-col { position: fixed; left: 0; top: 0; z-index: 5; width: 308px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; will-change: transform; }
+.ah, .ahs { --ink: #f1f6fb; --ink-2: #b4c5d6; --ink-3: #7d93a8; --accent: #5ef2d6; --line: rgba(255, 255, 255, 0.10); --line-hi: rgba(255, 255, 255, 0.18); --line-hot: rgba(94, 242, 214, 0.45); --note: #f2aba3;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  pointer-events: auto; cursor: default; box-sizing: border-box;
+  border-radius: 16px; border: 1px solid var(--line-hot);
+  background: rgba(13, 20, 31, 0.88); color: var(--ink);
+  font: 400 12.5px/1.45 "Segoe UI Variable", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Jarvis Arabic", sans-serif;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, .48), 0 0 20px rgba(94, 242, 214, .12), inset 0 1px 0 rgba(255, 255, 255, .14);
+  backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%); overflow: hidden; }
+.ah-in, .ahs-in { color: var(--ink); }
 .ah { transform-origin: top right; opacity: 0; transition: opacity .26s ease-out; }
 .ah.on { opacity: 1; transition-duration: .22s; animation: ah-unfold .22s var(--ease); }
-@keyframes ah-unfold { from { transform: scale(.9); } }
+@keyframes ah-unfold { from { transform: scale(.94); } }
 .ah.gone { display: none; }
-.ah-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px 8px 14px; border-bottom: 1px solid #12302e; }
-.ah-dot { width: 6px; height: 6px; flex: none; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
-.ah-count { flex: 1; min-height: 1.3em; font-size: 11px; line-height: 1.3; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+.ah-head { display: flex; align-items: center; gap: 9px; padding: 10px 12px 9px 14px; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); }
+.ah-dot { width: 7px; height: 7px; border-radius: 999px; flex: none; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.ah-count { flex: 1; min-height: 1.3em; font-size: 11px; font-weight: 600; line-height: 1.3; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
 .ah-rows { list-style: none; margin: 0; padding: 0; }
-/* Rows open from nothing (180 ms). Leaving, a row dissolves first (.fade, 260 ms), then the gap closes. */
 .ah-row { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .18s var(--ease), opacity .18s var(--ease); }
 .ah-row.shut { grid-template-rows: 0fr; opacity: 0; }
 .ah-row.fade { opacity: 0; transition: opacity .26s ease-out; }
 .ah-row.fade.shut { transition: grid-template-rows .18s var(--ease); }
 .ah-row-in { min-height: 0; overflow: hidden; }
-.ah-row + .ah-row .ah-row-in { border-top: 1px solid #0f2725; }
-.ah-line { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 8px 6px 8px 12px; }
+.ah-row + .ah-row .ah-row-in { border-top: 1px solid var(--line); }
+.ah-line { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 9px 8px 9px 12px; }
 /* desktop.html pins every canvas (position: fixed, grab cursor): keep the minis in their row's flow. */
 .ah-mini, .ahs-mini { position: static; pointer-events: none; will-change: auto; }
 .ah-mini { width: 32px; height: 32px; display: block; }
 .ah-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.ah-title { font-size: 13px; line-height: 1.35; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ah-status { font-size: 11px; line-height: 1.35; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ah-title { font-size: 13px; line-height: 1.35; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ah-status { font-size: 11.5px; line-height: 1.35; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ah-row[data-state="failed"] .ah-status { color: var(--note); }
-.ah-x, .ahs-x { all: unset; box-sizing: border-box; width: 26px; height: 26px; display: grid; place-items: center; color: var(--ink-3); cursor: pointer; flex: none; transition: color .12s var(--ease), background-color .12s var(--ease); }
-.ah-x:hover, .ahs-x:hover { color: var(--ink); background: #0d2a2a; }
-.ah-x:active, .ahs-x:active { color: var(--ink); background: #12302e; }
+.ah-x, .ahs-x { all: unset; box-sizing: border-box; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-3); cursor: pointer; flex: none; transition: color .14s var(--ease), background-color .14s var(--ease); }
+.ah-x:hover, .ahs-x:hover { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
+.ah-x:active, .ahs-x:active { color: var(--ink); background: rgba(255, 255, 255, 0.14); }
 .ah-x:focus-visible, .ahs-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ah-x:disabled { color: var(--line-hi); background: transparent; cursor: default; }
-/* Stop asks first, in the same spot (like the panel's X buttons): pressed, it turns into Confirm for 4 s. */
+.ah-x:disabled { color: var(--ink-3); opacity: 0.4; background: transparent; cursor: default; }
 .ah-x { min-width: 26px; width: auto; }
 .ah-x > .yes { display: none; }
-.ah-x[aria-pressed="true"] { padding: 0 8px; background: #ffb4a8; color: #032722; font: 700 11px/1.25 "Martian Mono", "Jarvis Arabic", ui-monospace, Menlo, monospace; animation: ah-arm 600ms steps(2, end) 2; }
-.ah-x[aria-pressed="true"]:hover { background: #ffcbc2; color: #032722; }
+.ah-x[aria-pressed="true"] { padding: 0 9px; border-radius: 999px; background: #ff9488; color: #2b0907; font: 700 11px/1.25 "Martian Mono", "Jarvis Arabic", ui-monospace, Menlo, monospace; animation: ah-arm 800ms ease-in-out infinite; }
+.ah-x[aria-pressed="true"]:hover { background: #ffb0a6; color: #2b0907; }
 .ah-x[aria-pressed="true"] > .no { display: none; }
 .ah-x[aria-pressed="true"] > .yes { display: inline; }
-@keyframes ah-arm { 50% { background: #ff8a78; } }
-/* Waiting for a yes: the question and two buttons, under the row's text. */
-/* The question opens like a row (height, then the words fade in) and closes the other way round. */
+@keyframes ah-arm { 50% { filter: brightness(1.1); } }
 .ah-ask { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
   transition: opacity .2s ease-out, grid-template-rows .18s var(--ease) .2s, visibility 0s linear .38s; }
 .ah-ask.open { grid-template-rows: 1fr; opacity: 1; visibility: visible;
   transition: grid-template-rows .18s var(--ease), opacity .2s var(--ease) .12s, visibility 0s; }
 .ah-ask-in { min-height: 0; overflow: hidden; }
 .ah-ask-pad { padding: 0 12px 10px 54px; }
-.ah-q { margin: 0 0 8px; font-size: 11.5px; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ah-q { margin: 0 0 8px; font-size: 12px; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ah-btns { display: flex; gap: 8px; }
-.ah-chip, .ahs-chip { all: unset; box-sizing: border-box; height: 26px; padding: 0 11px; display: inline-grid; place-items: center; cursor: pointer;
-  font: 700 11px/1.25 "Martian Mono", "Jarvis Arabic", ui-monospace, Menlo, monospace; white-space: nowrap;
-  --c: 4px; clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
-  background: #0b2224; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--accent); transition: background-color .12s var(--ease), color .12s var(--ease); }
-.ah-chip:hover, .ahs-chip:hover { background: #12393a; color: var(--ink); }
-.ah-chip:active, .ahs-chip:active { background: #164446; color: var(--ink); }
-.ah-chip.yes { background: var(--accent); color: #032722; box-shadow: none; }
-.ah-chip.yes:hover { background: #a6ffeb; color: #032722; }
-.ah-chip.yes:active { background: #5fe0c6; color: #032722; }
-.ah-chip:focus-visible, .ahs-chip:focus-visible { outline: 2px solid #e6fffa; outline-offset: 2px; clip-path: none; }
-.ah-chip:disabled, .ahs-chip:disabled { background: #0b2224; color: var(--ink-3); box-shadow: inset 0 0 0 1.5px var(--line-hi); cursor: default; }
-/* The made shelf: what one agent made, until it's closed. */
+.ah-chip, .ahs-chip { all: unset; box-sizing: border-box; height: 28px; padding: 0 13px; border-radius: 9px; display: inline-grid; place-items: center; cursor: pointer;
+  font: 600 11.5px/1.25 "Segoe UI Variable", "Inter", "Segoe UI", sans-serif; white-space: nowrap;
+  background: rgba(255, 255, 255, 0.06); color: var(--ink); border: 1px solid var(--line-hot); transition: background-color .14s var(--ease), color .14s var(--ease), border-color .14s var(--ease); }
+.ah-chip:hover, .ahs-chip:hover { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
+.ah-chip:active, .ahs-chip:active { background: rgba(255, 255, 255, 0.16); color: var(--ink); }
+.ah-chip.yes { background: linear-gradient(135deg, #74f8e0 0%, #44d9be 100%); color: #041d19; font-weight: 700; border-color: rgba(148, 252, 235, 0.55); box-shadow: 0 4px 14px rgba(94, 242, 214, 0.25); }
+.ah-chip.yes:hover { background: linear-gradient(135deg, #8dfbe7 0%, #5ce8cf 100%); color: #041d19; }
+.ah-chip.yes:active { background: linear-gradient(135deg, #4fdcc2 0%, #2eb89e 100%); color: #041d19; }
+.ah-chip:focus-visible, .ahs-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ah-chip:disabled, .ahs-chip:disabled { background: rgba(255, 255, 255, 0.04); color: var(--ink-3); border-color: var(--line); box-shadow: none; cursor: default; }
 .ahs { opacity: 0; transition: opacity .26s ease-out; }
 .ahs.on { opacity: 1; transition-duration: .22s; animation: ahs-in .22s var(--ease); }
 @keyframes ahs-in { from { transform: translateX(16px); } }
-.ahs-head { display: flex; align-items: center; gap: 8px; padding: 6px 6px 4px 10px; }
+.ahs-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 6px 12px; }
 .ahs-mini { width: 24px; height: 24px; flex: none; display: block; }
-.ahs-title { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ahs-out, .ahs-need { margin: 2px 0 0; padding: 0 14px; font-size: 11px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ahs-title { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ahs-out, .ahs-need { margin: 2px 0 0; padding: 0 14px; font-size: 11.5px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ahs-out { color: var(--ink-2); }
 .ahs-need { color: var(--note); }
-.ahs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 10px 8px 6px; }
-.ahs-tile { all: unset; box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 2px 6px; cursor: pointer;
-  background: transparent; color: var(--ink-2); transition: background-color .12s var(--ease), color .12s var(--ease); }
-.ahs-tile:hover { background: #0d2a2a; color: var(--ink); }
-.ahs-tile:active { background: #12302e; color: var(--ink); }
+.ahs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 10px 10px 8px; }
+.ahs-tile { all: unset; box-sizing: border-box; min-width: 0; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 7px; cursor: pointer;
+  background: transparent; color: var(--ink-2); transition: background-color .14s var(--ease), color .14s var(--ease); }
+.ahs-tile:hover { background: rgba(255, 255, 255, 0.08); color: var(--ink); }
+.ahs-tile:active { background: rgba(255, 255, 255, 0.13); color: var(--ink); }
 .ahs-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ahs-tile:disabled { color: var(--ink-3); cursor: default; }
 .ahs-tile svg { width: 36px; height: 36px; display: block; }
-/* One line, never broken inside a word: a long name is shortened in the middle, keeping its extension (fitName). */
 .ahs-name { max-width: 100%; font-size: 11px; line-height: 1.3; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ahs-more { width: 36px; height: 36px; display: grid; place-items: center; font-size: 12px; line-height: 1.3; font-weight: 700; color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--line-hi); }
+.ahs-more { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 12px; line-height: 1.3; font-weight: 700; color: var(--accent); border: 1px solid var(--line-hi); background: rgba(255, 255, 255, 0.04); }
 .ahs-tile.pop { animation: ahs-pop .22s var(--ease) both; }
-@keyframes ahs-pop { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
-.ahs-foot { padding: 0 10px 12px; }
+@keyframes ahs-pop { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: none; } }
+.ahs-foot { padding: 0 12px 12px; }
 .ah-fly { position: fixed; left: 0; top: 0; z-index: 6; transform-origin: 50% 50%; width: 40px; height: 40px; pointer-events: none; will-change: transform, opacity; transition: opacity .2s var(--ease); }
 .ah-fly.out { opacity: 0; }
 .ah-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -127,10 +114,9 @@
   .ahs-tile.pop, .ah-x[aria-pressed="true"] { animation: none; }
 }
 @media (forced-colors: active) {
-  .ah, .ahs { clip-path: none; padding: 0; border: 2px solid CanvasText; }
-  .ah-in, .ahs-in { clip-path: none; }
+  .ah, .ahs { border: 2px solid CanvasText; }
   .ah-dot { background: CanvasText; box-shadow: none; }
-  .ah-chip, .ahs-chip { clip-path: none; border: 1px solid ButtonText; }
+  .ah-chip, .ahs-chip { border: 1px solid ButtonText; }
 }
 `;
   const style = document.createElement('style');

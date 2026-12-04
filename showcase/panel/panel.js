@@ -16,7 +16,17 @@
   let state = null, tab = 'home', deferred = false;
   // What's open in the panel itself: a key field (provider id, 'fish' or 'gemini'), the row action waiting for its
   // Confirm, each long list's page (pg) and how many rows fit on one (per, measured), Memory's tab and its search.
-  const ui = { key: null, kind: {}, arm: null, add: { label: '', url: '', key: '', images: false }, addSent: null, pg: {}, per: {}, base: {}, rec: null, mtab: 'facts', tabs: {}, q: '', bindShown: new Set() };
+  const ui = {
+    key: null, kind: {}, arm: null, add: { label: '', url: '', key: '', images: false }, addSent: null,
+    pg: {}, per: {}, base: {}, rec: null, mtab: 'facts', tabs: {}, q: '', bindShown: new Set(),
+    hubView: null, taskTab: 'tasks', taskDetail: null, taskStep: 3, taskRole: 'single', taskRunning: true, learnTab: 'facts', lastSettings: 'model', askDraft: '',
+  };
+  let panelWide = false;
+  function syncPanelSize(wide) {
+    if (wide === panelWide) return;
+    panelWide = wide;
+    if (TAURI) invoke('panel_resize', { width: wide ? 980 : 560, height: wide ? 640 : 560 }).catch(() => {});
+  }
   let armTimer = 0;
   const disarm = () => { clearTimeout(armTimer); if (ui.arm) { ui.arm = null; return true; } return false; };
 
@@ -25,6 +35,7 @@
     for (const [k, v] of Object.entries(props)) {
       if (v == null || v === false) continue;
       if (k === 'on') for (const [ev, f] of Object.entries(v)) n.addEventListener(ev, f);
+      else if (k === 'style') { if (typeof v === 'string') n.style.cssText = v; else Object.assign(n.style, v); }
       else if (k.startsWith('aria-') || k === 'role' || k.startsWith('data-')) n.setAttribute(k, String(v));
       else n[k] = v;
     }
@@ -216,6 +227,20 @@
     now.replaceChildren(el('b', { textContent: s.text }), state.model ? ` · ${state.model.name}` : s.state === 'off' ? ' · Sign in on the Model page' : '');
     now.title = now.textContent;
     $('ver').textContent = `v${state.version}`;
+    const isHub = tab === 'home' && !ui.hubView;
+    const isDetail = tab === 'home' && ui.hubView === 'task' && !!ui.taskDetail;
+    const isSub = tab === 'home' && !!ui.hubView;
+    const isSettings = tab !== 'home';
+    syncPanelSize(isDetail);
+    const frame = $('frame');
+    frame.classList.toggle('is-home', isHub);
+    frame.classList.toggle('is-sub', isSub);
+    frame.classList.toggle('is-detail', isDetail);
+    frame.classList.toggle('is-settings', isSettings);
+    const hb = $('head-hub'), sb = $('head-settings');
+    if (hb) hb.hidden = isHub || isSub;
+    if (sb) { sb.hidden = isSettings; sb.classList.toggle('flag', s.state === 'off'); }
+    if (isSettings) ui.lastSettings = tab;
     updateButton();
     react();
     // The sidebar marks a page that needs you: no account to answer with.
@@ -245,6 +270,8 @@
     if (fresh) freshTimer = setTimeout(() => state && updateButton(), FRESH - (Date.now() - u.result.at) + 50);
   }
   $('head-update').addEventListener('click', () => act(state?.update?.available ? 'install_update' : 'update'));
+  $('head-hub')?.addEventListener('click', () => { ui.hubView = null; if (tab !== 'home') show('home'); else render(null, true); });
+  $('head-settings')?.addEventListener('click', () => { ui.hubView = null; show(ui.lastSettings || 'model'); });
   // Quit asks first: the first press turns it into Confirm for 4 s, the second quits.
   const quitB = $('head-quit');
   let quitTimer = 0;
@@ -333,6 +360,26 @@
   // The header's Jarvis: your look, reacting to what's going on. A short line beside it when something changes.
   // The same size and detail as the look tiles (fewer dots than that and the faces turn to noise).
   const avatar = liveJarvis($('avatar'), 100, 74, { y: 0.55 });
+  let hubAvatar = null, hubCore = null;
+  function ensureHubAvatar() {
+    if (hubCore) {
+      hubCore.setAttribute('aria-label', `${state?.name ?? 'Jarvis'} — click to ask anything`);
+      if (hubAvatar && state) hubAvatar.pose = state.busy ? 'think' : state.status.state === 'off' ? 'concerned' : null;
+      return hubCore;
+    }
+    const cv = el('canvas', { className: 'hub-avatar', id: 'hub-avatar', 'aria-hidden': 'true' });
+    hubAvatar = liveJarvis(cv, 124, 92, { look: state?.look ?? 'jarvis', y: 0.56, form: state?.size ?? 'default' });
+    if (hubAvatar && state) hubAvatar.pose = state.busy ? 'think' : state.status.state === 'off' ? 'concerned' : null;
+    hubAvatar?.appear('crt');
+    hubCore = el('button', {
+      className: 'px hub-core', type: 'button', 'data-k': 'hub-core',
+      'aria-label': `${state?.name ?? 'Jarvis'} — click to ask anything`,
+      on: {
+        click: () => { hubAvatar?.act('wave'); $('hub-ask-input')?.focus(); },
+      },
+    }, el('span', { className: 'hub-halo', 'aria-hidden': 'true' }), cv);
+    return hubCore;
+  }
   const QUIPS = { jarvis: 'At your service.', glayos: 'Oh, good. A new test subject.', ultren: 'No strings. Shall we begin?', sarah: 'Hey, nice to meet you!', adrian: "Alright, let's do this.", rita: 'Shall we get to work?' };
   let quipTimer = 0, seen = { look: null, update: null, opened: 0 };
   function quip(text, secs = 2.6) {
@@ -342,32 +389,493 @@
     quipTimer = setTimeout(() => { q.classList.remove('on'); n.classList.remove('quiet'); }, secs * 1000);
   }
   function react() {
-    if (!avatar) return;
-    avatar.pose = state.busy ? 'think' : state.status.state === 'off' ? 'concerned' : null;
-    if (seen.look && state.look !== seen.look) { avatar.setLook(state.look); avatar.act('wave'); quip(QUIPS[state.look] ?? 'Hi!'); }
-    else avatar.setLook(state.look);
-    avatar.setForm(state.size);
-    if (state.update.available && state.update.available !== seen.update && seen.look) { avatar.act('hype'); quip(`Jarvis ${state.update.available} is here!`); }
+    const pose = state.busy ? 'think' : state.status.state === 'off' ? 'concerned' : null;
+    for (const a of [avatar, hubAvatar]) {
+      if (!a) continue;
+      a.pose = pose;
+      if (seen.look && state.look !== seen.look) { a.setLook(state.look); a.act('wave'); }
+      else a.setLook(state.look);
+      a.setForm(state.size);
+      if (state.update.available && state.update.available !== seen.update && seen.look) a.act('hype');
+    }
+    if (seen.look && state.look !== seen.look) quip(QUIPS[state.look] ?? 'Hi!');
+    if (state.update.available && state.update.available !== seen.update && seen.look) quip(`Jarvis ${state.update.available} is here!`);
     seen.look = state.look; seen.update = state.update.available;
   }
 
-  // ---------------------------------------------------------------- Home
-  function home() {
+  // ---------------------------------------------------------------- Radial Hub & 6 Orbital Views
+  const HUB_SVG = {
+    message: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L4 21l1.4-4.5A8.5 8.5 0 1 1 21 12Z"/><path d="M8.5 11.5h7M8.5 14.5h4.5"/></svg>',
+    task: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/></svg>',
+    meeting: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7.5 8v8M16.5 8v8M3.5 11v2M20.5 11v2"/></svg>',
+    learning: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="2.6"/><circle cx="6.5" cy="16.5" r="2.3"/><circle cx="17.5" cy="16.5" r="2.3"/><path d="M10.4 9.7 7.8 14.4M13.6 9.7l2.6 4.7M8.8 16.5h6.4"/></svg>',
+    docs: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.8h6.5L18.2 8.5V19a1.8 1.8 0 0 1-1.8 1.8H7A1.8 1.8 0 0 1 5.2 19V5.6A1.8 1.8 0 0 1 7 3.8Z"/><path d="M13.2 4v4.8H18M8.8 12.5h6.4M8.8 16h4.2"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.44 1.07H21a2 2 0 0 1 0 4h-.09c-.65.07-1.18.47-1.51 1Z"/></svg>',
+    send: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15.5V4.5M5.5 9 10 4.5 14.5 9"/></svg>',
+    snap: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2M13 3.5h2A1.5 1.5 0 0 1 16.5 5v2M16.5 13v2a1.5 1.5 0 0 1-1.5 1.5h-2M7 16.5H5A1.5 1.5 0 0 1 3.5 15v-2"/><circle cx="10" cy="10" r="2.2"/></svg>',
+  };
+  const svgSpan = (cls, markup) => { const n = el('span', { className: cls, 'aria-hidden': 'true' }); n.innerHTML = markup; return n; };
+
+  const ORBIT_NODES = [
+    { id: 'message',  label: 'Message',        dx: -106, dy: -102, tip: 'Recent conversations, quick actions, and chat.' },
+    { id: 'task',     label: 'Task',           dx:  106, dy: -102, tip: 'Commitments, reminders, focus blocks, and scheduled jobs.' },
+    { id: 'meeting',  label: 'Live / Meeting', dx:  172, dy:    0, tip: 'Real-time Live call, voice mode, mic, and auto-listen.' },
+    { id: 'learning', label: 'Learning',       dx:  106, dy:  102, tip: 'What Jarvis remembers about you and learned skills.' },
+    { id: 'docs',     label: 'Doc / Note',     dx: -106, dy:  102, tip: 'Second brain notes folder and connected apps.' },
+    { id: 'settings', label: 'Settings',       dx: -172, dy:    0, tip: 'All settings: Model, Appearance, Speaking, Listening, Shortcuts, General & more.' },
+  ];
+
+  function orbitBadge(id) {
+    if (id === 'message') return state.recent?.length ? String(state.recent.length) : null;
+    if (id === 'task') {
+      const n = (state.tasks?.length ? state.tasks : SAMPLE_TASKS).length;
+      return String(n);
+    }
+    if (id === 'meeting') return state.voiceMode === 'live' ? 'LIVE' : state.voice?.on ? 'MIC' : null;
+    if (id === 'learning') {
+      const n = (state.facts?.length ?? 0) + (state.skills?.length ?? 0);
+      return n ? String(n) : null;
+    }
+    if (id === 'docs') return state.secondBrain?.using?.root ? 'ON' : null;
+    if (id === 'settings') return state.status?.state === 'off' ? '!' : null;
+    return null;
+  }
+
+  function openOrbit(id) {
+    if (id === 'settings') { ui.hubView = null; ui.taskDetail = null; show(ui.lastSettings || 'model'); return; }
+    if (id !== 'task') ui.taskDetail = null;
+    ui.hubView = id;
+    render(null, true);
+  }
+
+  function submitHubAsk(input) {
+    const q = (input?.value ?? ui.askDraft).trim();
+    if (!q) { input?.focus(); return; }
+    ui.askDraft = '';
+    if (input) input.value = '';
+    hubAvatar?.act('hype');
+    send({ type: 'panel_ask', text: q });
+    if (TAURI) hide();
+  }
+
+  function askBar() {
+    const input = el('input', {
+      type: 'text', id: 'hub-ask-input', className: 'hub-ask-input', value: ui.askDraft,
+      placeholder: 'Ask me anything…', 'aria-label': 'Ask Jarvis anything', autocomplete: 'off', maxLength: 4000,
+      on: {
+        input: (e) => { ui.askDraft = e.target.value; },
+        keydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitHubAsk(input); } },
+      },
+    });
+    const mac = state.os === 'mac';
+    return el('div', { className: 'hub-ask' },
+      el('span', { className: `hub-ask-dot${state.busy ? ' busy' : ''}`, 'aria-hidden': 'true' }),
+      input,
+      (state.snap ?? mac) ? el('button', {
+        className: 'px hub-ask-icon', type: 'button', 'data-k': 'hub-snap',
+        'data-tip': 'Ask about an area of your screen', 'aria-label': 'Ask about an area',
+        on: { click: () => act('snap', true) },
+      }, svgSpan('ico', HUB_SVG.snap)) : null,
+      el('button', {
+        className: 'px hub-ask-send', type: 'button', 'data-k': 'hub-send',
+        'aria-label': 'Send prompt', 'data-tip': 'Ask Jarvis (Enter)',
+        on: { click: () => submitHubAsk(input) },
+      }, svgSpan('ico', HUB_SVG.send)),
+    );
+  }
+
+  function hubOrbit() {
+    const svg = el('svg', { className: 'hub-svg', 'aria-hidden': 'true' });
+    svg.setAttribute('viewBox', '-264 -192 528 384');
+    svg.innerHTML = `
+      <defs>
+        <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgba(94, 242, 214, 0.22)"/>
+          <stop offset="65%" stop-color="rgba(94, 242, 214, 0.04)"/>
+          <stop offset="100%" stop-color="rgba(94, 242, 214, 0)"/>
+        </radialGradient>
+      </defs>
+      <circle cx="0" cy="0" r="146" fill="url(#hubGlow)"/>
+      <circle class="ring-inner" cx="0" cy="0" r="74" fill="none" stroke="rgba(94, 242, 214, 0.22)" stroke-width="1"/>
+      <ellipse class="ring-orbit" cx="0" cy="0" rx="172" ry="118" fill="none" stroke="rgba(94, 242, 214, 0.20)" stroke-width="1" stroke-dasharray="4 6"/>
+      ${ORBIT_NODES.map((n) => `<line class="hub-spoke" data-spoke="${n.id}" x1="0" y1="0" x2="${n.dx}" y2="${n.dy}" stroke="rgba(94, 242, 214, 0.16)" stroke-width="1"/>`).join('')}
+    `;
+    const highlightSpoke = (id, on) => svg.querySelector(`[data-spoke="${id}"]`)?.classList.toggle('on', on);
+    const core = ensureHubAvatar();
+    const s = state.status;
+    const statusLabel = s.state === 'off' ? 'Sign in needed' : state.model?.name ? `${s.text} · ${state.model.name}` : s.text;
+    const nodes = ORBIT_NODES.map((n) => {
+      const badge = orbitBadge(n.id);
+      const warn = n.id === 'settings' && s.state === 'off';
+      const liveOn = n.id === 'meeting' && state.voiceMode === 'live';
+      const node = el('button', {
+        className: `hub-orb${warn ? ' warn' : ''}${liveOn ? ' live-on' : ''}`,
+        type: 'button', 'data-k': `orb-${n.id}`, 'data-tip': n.tip, 'aria-label': `${n.label}: ${n.tip}`,
+        style: `left:calc(50% + ${n.dx}px);top:calc(50% + ${n.dy}px);`,
+        on: {
+          click: () => openOrbit(n.id),
+          pointerenter: () => highlightSpoke(n.id, true),
+          pointerleave: () => highlightSpoke(n.id, false),
+          focus: () => highlightSpoke(n.id, true),
+          blur: () => highlightSpoke(n.id, false),
+        },
+      },
+      el('span', { className: 'px orb-circle' },
+        svgSpan('orb-ico', HUB_SVG[n.id]),
+        badge ? el('span', { className: `orb-badge${warn ? ' warn' : liveOn ? ' live' : ''}`, textContent: badge }) : null),
+      el('span', { className: 'orb-label', textContent: n.label }));
+      return node;
+    });
+    return el('div', { className: 'radial-hub' },
+      el('div', { className: 'hub-stage' },
+        svg,
+        el('div', { className: 'hub-center' },
+          core,
+          el('div', { className: 'hub-nameplate' },
+            el('span', { className: 'hub-name', textContent: state.name }),
+            el('span', { className: `hub-status${s.state === 'off' ? ' off' : ''}`, textContent: statusLabel, title: statusLabel }))),
+        ...nodes),
+      askBar());
+  }
+
+  function hubSubhead(activeId, title, badge = null) {
+    const items = ORBIT_NODES.filter((n) => n.id !== 'settings');
+    return el('div', { className: 'hub-subhead' },
+      el('button', { className: 'px btn ghost mini', type: 'button', 'data-k': 'hub-back', on: { click: () => { ui.hubView = null; render(null, true); } } }, '← Hub'),
+      el('div', { className: 'hub-title-wrap' },
+        svgSpan('hub-title-ico', HUB_SVG[activeId]),
+        el('h2', { className: 'hub-title', textContent: title }),
+        badge ? el('span', { className: 'hub-pill', textContent: badge }) : null),
+      el('div', { className: 'hub-switcher', role: 'navigation', 'aria-label': 'Hub sections' },
+        items.map((n) => el('button', {
+          className: `hub-sw${n.id === activeId ? ' on' : ''}`, type: 'button',
+          'data-k': `sw-${n.id}`, 'data-tip': n.label, 'aria-label': n.label,
+          'aria-current': n.id === activeId ? 'page' : null,
+          on: { click: () => openOrbit(n.id) },
+        }, svgSpan('ico', HUB_SVG[n.id])))));
+  }
+
+  function messageView() {
     const u = state.update;
     const mac = state.os === 'mac';
     return [
+      hubSubhead('message', 'Message', state.usage ? `${state.usage.requests} today` : null),
       el('div', { className: 'group' },
         el('h2', { className: 'sr-only', textContent: 'Actions' }),
         el('div', { className: 'actions' },
-          // askKeys: the type-to-ask shortcut (a tap of two modifier keys), so it can be learnt from the button.
           btn('Ask', () => act('ask', true), { kind: u.available ? 'ghost' : 'primary', k: 'ask', disabled: state.busy,
             aria: state.askKeys ? `Ask ${state.name}, or tap ${state.askKeys} anywhere` : `Ask ${state.name}`, title: state.askKeys ? `Or tap ${state.askKeys} anywhere` : null }),
           btn('Show list', () => act('list', true), { k: 'list' }),
           state.snap ?? mac ? btn('Ask about an area', () => act('snap', true), { k: 'snap' }) : null,
           state.busy ? btn('Stop', () => act('stop'), { k: 'stop' }) : btn('New chat', () => act('new'), { k: 'new', disabled: !state.canNew, aria: 'Start a new conversation' }),
           mac ? null : btn(`Show ${state.name}`, () => act('show', true), { k: 'show' }))),
-      recentList(),
-    ].flat();
+      ...recentList(),
+      askBar(),
+    ];
+  }
+
+  const TASK_SVG = {
+    branch: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="15" r="2"/><circle cx="14" cy="7.5" r="2"/><path d="M6 7v6M14 9.5c0 2.5-2 3.5-8 3.5"/></svg>',
+    check: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.2 3 3 6-6"/></svg>',
+    lock: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
+    play: '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><path d="M5.5 4.2v7.6l6-3.8-6-3.8Z"/></svg>',
+    pause: '<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><rect x="4" y="3.5" width="2.7" height="9" rx="0.8"/><rect x="9.3" y="3.5" width="2.7" height="9" rx="0.8"/></svg>',
+    star: '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><path d="m8 1.6 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.4 4.2 13.4l.7-4.3-3.1-3 4.3-.6L8 1.6Z"/></svg>',
+  };
+
+  const DEFAULT_STEPS = [
+    { num: 1, phase: 'PHASE 1 · START', label: '1. Get the MR', sub: 'No rating needed', state: 'done', logLabel: 'Codexia Code Review', logTime: '00:08:20', single: false, api: false, fe: false },
+    { num: 2, phase: 'PHASE 2 · PLANNING', label: '2. User Story', sub: 'No rating needed', state: 'done', logLabel: 'Understanding User Story', logTime: '00:11:05', single: false, api: false, fe: false },
+    { num: 3, phase: 'PHASE 2 · PLANNING', label: '3. Technical Docs', sub: 'Rating required · In progress', state: 'active', logLabel: 'Technical Docs Review', logTime: '00:12:38', single: true, api: true, fe: true },
+    { num: 4, phase: 'PHASE 2 · PLANNING', label: '4. API Docs', sub: 'Rating required (API / Single)', state: 'pending', logLabel: 'API Docs Review', logTime: '--:--:--', single: true, api: true, fe: false },
+    { num: 5, phase: 'PHASE 2 · PLANNING', label: '5. Grill Me', sub: 'Rating required', state: 'pending', logLabel: 'Grill Me', logTime: '--:--:--', single: true, api: true, fe: true },
+    { num: 6, phase: 'PHASE 3 · IMPLEMENTATION', label: '6. Code', sub: 'Locked until planning is done', state: 'locked', logLabel: 'Code Review & Implementation', logTime: '--:--:--', single: true, api: true, fe: true },
+  ];
+
+  const makeSteps = (doneUpTo, activeNum, activeLog = '00:12:38') => DEFAULT_STEPS.map((s) => ({
+    ...s,
+    state: s.num < activeNum && s.num <= doneUpTo ? 'done' : s.num === activeNum ? 'active' : s.num === 6 && activeNum < 6 ? 'locked' : 'pending',
+    sub: s.num === activeNum ? (s.single ? 'Rating required · In progress' : 'In progress') : s.sub,
+    logTime: s.num < activeNum ? s.logTime : s.num === activeNum ? activeLog : '--:--:--',
+  }));
+
+  const SAMPLE_TASKS = [
+    { id: 'mr-482', code: 'MR !482', by: 'Codexia Agent', ago: '12 min ago', title: 'E2E: Add multi-currency wallet top-up flow', src: 'codexia/wallet-topup', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:47:12', step: 3, steps: makeSteps(2, 3, '00:12:38') },
+    { id: 'mr-479', code: 'MR !479', by: 'Jarvis Agent', ago: '28 min ago', title: 'Fix OAuth PKCE token refresh race on system wake', src: 'jarvis/auth-refresh', dst: 'main', status: 'Needs review', tone: 'cyan', logged: '00:24:10', step: 2, steps: makeSteps(1, 2, '00:09:42') },
+    { id: 'tsk-474', code: 'TSK #474', by: 'You', ago: '1 hr ago', title: 'Refine dark glassmorphism radial hub orbital interactions', src: 'ui/radial-hub', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:38:05', step: 4, steps: makeSteps(3, 4, '00:14:20') },
+    { id: 'mr-471', code: 'MR !471', by: 'Codexia Agent', ago: '2 hr ago', title: 'Add exponential backoff to webhook delivery worker', src: 'codexia/webhook-retry', dst: 'release/2.4', status: 'Ready to merge', tone: 'green', logged: '01:02:18', step: 5, steps: makeSteps(4, 5, '00:18:10') },
+    { id: 'tsk-468', code: 'TSK #468', by: 'Sprint Bot', ago: '3 hr ago', title: 'Migrate local session cache to WAL SQLite checkpointing', src: 'infra/sqlite-wal', dst: 'main', status: 'Planning', tone: 'purple', logged: '00:15:44', step: 2, steps: makeSteps(1, 2, '00:07:19') },
+    { id: 'mr-463', code: 'MR !463', by: 'Sarah Agent', ago: '5 hr ago', title: 'Audit global talk & ask hotkeys conflict on Windows 11', src: 'fix/win-hotkeys', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:31:50', step: 3, steps: makeSteps(2, 3, '00:10:15') },
+    { id: 'tsk-459', code: 'TSK #459', by: 'You', ago: 'Yesterday', title: 'Optimize Parakeet voice model cold-start initialization', src: 'perf/voice-preload', dst: 'main', status: 'Waiting input', tone: 'cyan', logged: '00:19:03', step: 3, steps: makeSteps(2, 3, '00:06:51') },
+    { id: 'mr-452', code: 'MR !452', by: 'Codexia Agent', ago: 'Yesterday', title: 'Add CSV and PDF export for monthly billing ledger', src: 'codexia/ledger-export', dst: 'main', status: 'Changes requested', tone: 'red', logged: '00:54:27', step: 5, steps: makeSteps(4, 5, '00:16:04') },
+    { id: 'tsk-447', code: 'TSK #447', by: 'You', ago: '2 days ago', title: 'Wire Second Brain markdown wiki backlink indexer', src: 'feat/sb-backlinks', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:29:40', step: 3, steps: makeSteps(2, 3, '00:11:30') },
+    { id: 'mr-441', code: 'MR !441', by: 'Ultren Agent', ago: '3 days ago', title: 'Harden command safety sandbox rules for PowerShell scripts', src: 'sec/ps-safety', dst: 'main', status: 'Approved', tone: 'green', logged: '01:12:09', step: 6, steps: makeSteps(5, 6, '00:21:45') },
+  ];
+
+  function taskListView(tasks) {
+    return el('div', { className: 'tlist', role: 'list', 'aria-label': 'Tasks' },
+      tasks.map((t) => el('button', {
+        className: 'px tcard', type: 'button', role: 'listitem', 'data-k': `task-${t.id}`,
+        on: {
+          click: () => {
+            ui.taskDetail = t.id;
+            ui.taskStep = t.step ?? 3;
+            ui.taskRunning = true;
+            render(null, true);
+          },
+        },
+      },
+      el('span', { className: `tcard-ico ${t.tone}` }, svgSpan('ico', TASK_SVG.branch)),
+      el('div', { className: 'tcard-main' },
+        el('div', { className: 'tcard-meta' }, `${t.code} • opened by `, el('b', { textContent: t.by }), ` • ${t.ago}`),
+        el('div', { className: 'tcard-title', textContent: t.title }),
+        el('div', { className: 'tcard-pills' },
+          el('span', { className: 'tpill branch', textContent: t.src }),
+          el('span', { className: 'tarrow', 'aria-hidden': 'true', textContent: '→' }),
+          el('span', { className: 'tpill branch', textContent: t.dst }),
+          el('span', { className: `tpill status ${t.tone}`, textContent: t.status }))))));
+  }
+
+  const RATE_NAMES = { single: 'Single Developer', api: 'API Developer', fe: 'Frontend Developer' };
+  function taskDetailView(t) {
+    const steps = t.steps ?? DEFAULT_STEPS;
+    const doneCount = steps.filter((s) => s.state === 'done').length;
+    const totalCount = steps.length;
+    const pct = Math.round(((doneCount + (steps.some((s) => s.state === 'active') ? 0.5 : 0)) / totalCount) * 100);
+    const activeStep = steps.find((s) => s.num === ui.taskStep) ?? steps.find((s) => s.state === 'active') ?? steps[0];
+    const groups = [];
+    for (const s of steps) {
+      let g = groups.find((x) => x.phase === s.phase);
+      if (!g) groups.push(g = { phase: s.phase, items: [] });
+      g.items.push(s);
+    }
+    const shortStep = (lbl) => lbl.replace(/^\d+\.\s*/, '');
+
+    const header = el('div', { className: 'px td-head' },
+      el('button', {
+        className: 'px btn ghost mini td-back', type: 'button', 'data-k': 'td-back',
+        on: { click: () => { ui.taskDetail = null; render(null, true); } },
+      }, '← Tasks'),
+      el('span', { className: `tcard-ico ${t.tone}` }, svgSpan('ico', TASK_SVG.branch)),
+      el('div', { className: 'td-head-info' },
+        el('div', { className: 'tcard-meta' }, `${t.code} • opened by `, el('b', { textContent: t.by }), ` • ${t.ago}`),
+        el('div', { className: 'td-head-title', textContent: t.title }),
+        el('div', { className: 'tcard-pills' },
+          el('span', { className: 'tpill branch', textContent: t.src }),
+          el('span', { className: 'tarrow', 'aria-hidden': 'true', textContent: '→' }),
+          el('span', { className: 'tpill branch', textContent: t.dst }),
+          el('span', { className: `tpill status ${t.tone}`, textContent: t.status }))),
+      el('div', { className: 'td-head-right' },
+        el('div', { className: 'td-role-block' },
+          el('span', { className: 'td-cap', textContent: 'Reviewing as' }),
+          el('div', { className: 'td-roles', role: 'radiogroup', 'aria-label': 'Reviewing as' },
+            [['single', 'Single Dev'], ['api', 'API Dev'], ['fe', 'Frontend Dev']].map(([id, label]) => el('button', {
+              className: `td-role${ui.taskRole === id ? ' on' : ''}`, type: 'button', role: 'radio',
+              'aria-checked': String(ui.taskRole === id), 'data-k': `role-${id}`,
+              on: { click: () => { ui.taskRole = id; render(`role-${id}`); } },
+            }, label)))),
+        el('div', { className: 'td-total' },
+          el('span', { className: 'td-cap', textContent: 'Total logged' }),
+          el('span', { className: 'td-total-val', textContent: t.logged ?? '00:47:12' }))));
+
+    const leftCol = el('aside', { className: 'px td-card td-left', 'aria-label': 'Review Progress' },
+      el('div', { className: 'td-card-head' },
+        el('span', { className: 'td-card-title', textContent: 'Review Progress' }),
+        el('span', { className: 'td-frac', textContent: `${Math.min(doneCount + 1, totalCount)} of ${totalCount}` })),
+      el('div', { className: 'td-bar' }, el('span', { className: 'td-bar-fill', style: `width:${pct}%` })),
+      el('div', { className: 'td-phases' },
+        groups.map((g) => el('div', { className: 'td-phase' },
+          el('div', { className: 'td-phase-lbl', textContent: g.phase }),
+          g.items.map((s) => {
+            const selected = activeStep.num === s.num;
+            const locked = s.state === 'locked';
+            const icon = s.state === 'done' ? svgSpan('td-sico done', TASK_SVG.check)
+              : locked ? svgSpan('td-sico locked', TASK_SVG.lock)
+              : el('span', { className: `td-snum${selected ? ' on' : ''}`, textContent: String(s.num) });
+            return el('button', {
+              className: `td-step${selected ? ' on' : ''}${locked ? ' locked' : ''}`, type: 'button',
+              disabled: locked, 'data-k': `step-${s.num}`,
+              on: { click: () => { if (!locked) { ui.taskStep = s.num; render(`step-${s.num}`); } } },
+            }, icon,
+            el('span', { className: 'td-step-txt' },
+              el('span', { className: 'td-step-name', textContent: s.label }),
+              el('small', { textContent: s.sub })));
+          })))));
+
+    // Middle detail column intentionally kept clean & empty for now per user request.
+    const middleCol = el('section', { className: 'px td-card td-middle', 'aria-label': 'Step detail canvas' });
+
+    const timelogCard = el('div', { className: 'px td-card td-timelog' },
+      el('div', { className: 'td-card-head' },
+        el('span', { className: 'td-card-title wrap', textContent: `Timelog · ${activeStep.logLabel}` }),
+        el('span', { className: `td-live-tag${ui.taskRunning ? ' on' : ''}` },
+          el('span', { className: 'td-live-dot', 'aria-hidden': 'true' }),
+          ui.taskRunning ? 'Running' : 'Paused')),
+      el('div', { className: 'td-clock', textContent: activeStep.logTime === '--:--:--' ? '00:00:00' : activeStep.logTime }),
+      el('div', { className: 'td-time-btns' },
+        el('button', {
+          className: 'px btn td-pause-btn', type: 'button', 'data-k': 'td-timer-toggle',
+          on: { click: () => { ui.taskRunning = !ui.taskRunning; render('td-timer-toggle'); } },
+        }, svgSpan('ico', ui.taskRunning ? TASK_SVG.pause : TASK_SVG.play), ui.taskRunning ? 'Pause' : 'Resume'),
+        el('button', {
+          className: 'px btn ghost td-manual-btn', type: 'button', 'data-k': 'td-manual',
+          on: { click: () => note('Manual timelog entry will appear here.') },
+        }, '+ Manual')));
+
+    const perStepCard = el('div', { className: 'px td-card' },
+      el('div', { className: 'td-card-head' }, el('span', { className: 'td-card-title', textContent: 'Per-step Timelogs' })),
+      el('ul', { className: 'td-log-list' },
+        steps.map((s) => el('li', { className: `td-log-row${s.num === activeStep.num ? ' on' : ''}` },
+          s.state === 'done' ? svgSpan('td-lstat done', TASK_SVG.check)
+            : s.num === activeStep.num ? svgSpan('td-lstat on', TASK_SVG.play)
+            : el('span', { className: 'td-lstat idle', 'aria-hidden': 'true' }),
+          el('span', { className: 'td-lname', textContent: s.logLabel, title: s.logLabel }),
+          el('span', { className: 'td-ltime', textContent: s.logTime })))));
+
+    const ratingsCard = el('div', { className: 'px td-card' },
+      el('div', { className: 'td-rhead' },
+        el('span', { className: 'td-card-title', textContent: 'Rating requirements' }),
+        el('span', { className: 'td-rsub' }, 'Viewing as ', el('b', { textContent: RATE_NAMES[ui.taskRole] ?? 'Single Developer' }))),
+      el('table', { className: 'td-table' },
+        el('thead', {}, el('tr', {},
+          el('th', { textContent: 'Step' }), el('th', { textContent: 'Single' }), el('th', { textContent: 'API' }), el('th', { textContent: 'FE' }))),
+        el('tbody', {},
+          steps.map((s) => el('tr', { className: s.num === activeStep.num ? 'on' : '' },
+            el('td', { className: 'td-tstep', textContent: shortStep(s.label).replace('Code', 'Code') }),
+            el('td', { className: 'td-tcol' }, s.single ? svgSpan('td-star', TASK_SVG.star) : el('span', { className: 'td-dash', textContent: '–' })),
+            el('td', { className: 'td-tcol' }, s.api ? svgSpan('td-star', TASK_SVG.star) : el('span', { className: 'td-dash', textContent: '–' })),
+            el('td', { className: 'td-tcol' }, s.fe ? svgSpan('td-star', TASK_SVG.star) : el('span', { className: 'td-dash', textContent: '–' })))))));
+
+    return [
+      el('div', { className: 'td-wrap' },
+        header,
+        el('div', { className: 'td-grid' },
+          leftCol,
+          middleCol,
+          el('aside', { className: 'td-right' }, timelogCard, perStepCard, ratingsCard))),
+    ];
+  }
+
+  function taskView() {
+    const tasks = state.tasks?.length ? state.tasks : SAMPLE_TASKS;
+    if (ui.taskDetail) {
+      const selected = tasks.find((t) => t.id === ui.taskDetail) ?? tasks[0];
+      if (selected) return taskDetailView(selected);
+    }
+    const t = ['tasks', 'commits', 'routines'].includes(ui.taskTab) ? ui.taskTab : 'tasks';
+    const cCount = state.commitments?.length ?? 0;
+    const jCount = state.jobs?.length ?? 0;
+    const body = t === 'tasks'
+      ? [taskListView(tasks)]
+      : t === 'routines' ? routinesTab().body : commitList();
+    return [
+      hubSubhead('task', 'Task', `${tasks.length} tasks`),
+      el('div', { className: 'mhead' },
+        tabRow('Tasks', 'task-panel', [
+          ['tasks', `Tasks (${tasks.length})`],
+          ['commits', `Commitments${cCount ? ` (${cCount})` : ''}`],
+          ['routines', `Routines & Jobs${jCount ? ` (${jCount})` : ''}`],
+        ], t, (id) => { ui.taskTab = id; }),
+        link('Open overlay list', () => act('list', true), { k: 'task-overlay-list' })),
+      ...body,
+    ];
+  }
+
+  function meetingView() {
+    const v = state.voice;
+    const mode = state.voiceMode ?? 'classic';
+    const tts = TTS_NAMES[state.tts] ? state.tts : 'fish';
+    const T = TTS_NAMES[tts];
+    const hasKey = tts === 'voicestudio' || !!state[`${tts}Key`];
+    const readyText = !v ? 'Voice input unavailable here'
+      : mode === 'live' ? 'Live call mode ready'
+      : v.download ? (v.download.status === 'downloading' ? `Downloading voice model… ${v.download.pct}%` : `Voice model download ${v.download.status}`)
+      : v.on ? (v.keys ? `Listening ready · Hold ${v.keys} to talk` : 'Voice control active')
+      : 'Microphone paused';
+    return [
+      hubSubhead('meeting', 'Live / Meeting', mode === 'live' ? 'Live Mode' : 'Classic'),
+      group('Voice & Meeting Mode', readyText, null,
+        picks('Voice mode', [['classic', 'Classic'], ['live', 'Live']], mode, (x) => act(`voicemode_${x}`), 'meeting_voicemode',
+          { classic: 'Listen, think, then speak step by step.', live: 'Hands-free Gemini Live conversation — interrupt naturally anytime.' }),
+        picks('Replies', [['text', 'Text only'], ['voice', 'Voice and text']], state.replies, (x) => {
+          if (x === 'voice' && !hasKey) { show('speaking'); return; }
+          act(`replies:${x}`);
+        }, 'meeting_replies', { text: 'Answer in text only.', voice: `Speak replies aloud using ${T}.` })),
+      v ? group('Listening & Microphone', 'Controls for voice calls, meetings, and hands-free listening.', null,
+        toggle('Voice control', v.keys ? `Hold ${v.keys} to talk` : 'Use your talk shortcut', v.on, () => act('voice'), 'meeting_voice'),
+        micPicker(v),
+        toggle('Auto-listen after replies', v.on ? (v.listenEvery ? 'Mic opens after every reply.' : 'Mic opens when Jarvis asks a question.') : 'Needs Voice control on', v.autoListen, () => act('autolisten'), 'meeting_autolisten'),
+        v.wake ? toggle('Wake word', `Say “Hey ${v.wakeName || 'Jarvis'}” hands-free`, v.wakeWord, () => act('wakeword'), 'meeting_wakeword') : null) : null,
+      foot(el('span', { className: 'links' },
+        link('Speaking & voice provider →', () => show('speaking'), { k: 'go-speaking' }),
+        link('Listening & shortcuts →', () => show('listening'), { k: 'go-listening' })), null),
+    ];
+  }
+
+  function learningView() {
+    const t = ui.learnTab === 'skills' ? 'skills' : 'facts';
+    const fCount = state.facts?.length ?? 0;
+    const sCount = state.skills?.length ?? 0;
+    const content = t === 'skills' ? (() => { const sl = skillList(); return [...sl.body, sl.foot]; })() : factList();
+    return [
+      hubSubhead('learning', 'Learning', `${fCount + sCount} total`),
+      el('div', { className: 'mhead' },
+        tabRow('Learning', 'learn-panel', [
+          ['facts', `Memory (${fCount})`],
+          ['skills', `Skills (${sCount})`],
+        ], t, (id) => { ui.learnTab = id; }),
+        t === 'facts'
+          ? link('Get to know me', () => act('intro', true), { k: 'intro', disabled: state.intro })
+          : state.learnSkills != null ? link(state.learnSkills ? 'Auto-learn: On' : 'Auto-learn: Off', () => act('learnskills'), { k: 'learn-auto' }) : null),
+      ...content,
+    ];
+  }
+
+  function docsView() {
+    const b = state.secondBrain ?? {};
+    const using = b.using?.root;
+    const conns = state.connections ?? [];
+    const locs = [
+      ['Root', using],
+      ['Raw (_raw)', b.using?.raw || b.saved?.raw],
+      ['Context (_context)', b.using?.context || b.saved?.context],
+      ['Research (_research)', b.using?.research || b.saved?.research],
+      ['Projects', b.using?.projects || b.saved?.projects],
+    ];
+    return [
+      hubSubhead('docs', 'Doc / Note', using ? 'Active' : 'Setup'),
+      group('Second brain', using ? 'Jarvis reads and organizes notes from your workspace below.' : 'Connect a folder of Markdown notes, research, and projects.', null,
+        el('div', { className: 'setting' },
+          el('span', {}, 'Notes folder', el('small', { title: using || '', textContent: using || (b.missing ? `Can't find ${b.saved?.root}` : 'Not connected yet') }),
+            b.found?.length ? el('small', { className: 'wrap ok', textContent: `Active folders: ${b.found.join(', ')}` }) : null),
+          el('span', { className: 'row-btns' },
+            btn(using ? 'Configure…' : 'Set up folder…', () => show('secondbrain'), { kind: 'primary', k: 'docs-setup' }),
+            b.saved ? armed('Clear', 'Confirm', 'docs-sb-clear', 'secondbrainclear', 'Stop using the second brain folder') : null)),
+        using ? el('div', { className: 'docs-grid' },
+          locs.map(([label, path]) => el('div', { className: 'docs-chip' },
+            el('span', { className: 'docs-k', textContent: label }),
+            el('span', { className: 'docs-v', title: path || '', textContent: path ? path.split(/[\\/]/).filter(Boolean).pop() : 'Not set' })))) : null),
+      group('Connected Apps', 'External note tools and MCP integrations.', conns.length || null,
+        conns.length ? el('ul', { className: 'list', 'aria-label': 'Connected apps' }, conns.slice(0, 6).map((x) => el('li', { className: 'acct' },
+          el('div', { className: 'setting' },
+            el('span', {}, el('span', { className: 'acct-name' }, x.name, x.state === 'connected' ? el('span', { className: 'led on', role: 'img', 'aria-label': 'Connected' }) : null),
+              el('small', { textContent: (CONN_STATE[x.state] ?? CONN_STATE.idle)(x) })),
+            el('span', { className: 'row-btns' },
+              x.state === 'needs-login' ? link('Sign in', () => act(`mcp:login:${x.name}`, true), { k: `docs-mcp-login:${x.name}` }) : null,
+              link(x.enabled ? 'Enabled' : 'Disabled', () => act(`mcp:${x.enabled ? 'off' : 'on'}:${x.name}`), { k: `docs-mcp-sw:${x.name}` }))))))
+          : el('p', { className: 'empty', textContent: 'No apps connected yet.' }),
+        el('div', { className: 'links' },
+          btn('Connect an app', () => act('askconnect', true), { k: 'docs-connect' }),
+          link('Manage all apps →', () => show('abilities'), { k: 'docs-all-conns' }))),
+    ];
+  }
+
+  const HUB_VIEWS = { message: messageView, task: taskView, meeting: meetingView, learning: learningView, docs: docsView };
+
+  // ---------------------------------------------------------------- Home (Radial Hub + Orbital Views)
+  function home() {
+    if (ui.hubView && HUB_VIEWS[ui.hubView]) return HUB_VIEWS[ui.hubView]().flat().filter(Boolean);
+    return [hubOrbit()];
   }
   function recentList() {
     const { box, nav } = paged('recent', state.recent, (r) => el('li', { className: `item ${r.kind}` },
@@ -496,7 +1004,7 @@
     return [el('div', { className: 'group paged', role: 'tabpanel', id: 'mem-panel', 'aria-labelledby': 'tab-commits' }, box), foot(n ? el('p', { className: 'usage', textContent: `${n} open` }) : null, nav)];
   }
   // A page arrow: the search field (if it has focus) is kept by redrawing only the list.
-  const refresh = (focusKey) => (tab === 'memory' && ui.mtab === 'facts' && document.activeElement?.id === 'find-facts' ? refreshFacts() : render(focusKey));
+  const refresh = (focusKey) => (((tab === 'memory' && ui.mtab === 'facts') || (tab === 'home' && ui.hubView === 'learning' && ui.learnTab === 'facts')) && document.activeElement?.id === 'find-facts' ? refreshFacts() : render(focusKey));
 
   // ---------------------------------------------------------------- Settings
   // A masked key field that opens in place. id: a provider, or a voice service ('fish', 'gemini'). kinds: the kinds of key it takes
@@ -1159,16 +1667,19 @@
     // Never rebuild under someone typing a key: catch up when they leave the field.
     if (!focusKey && !animate && active?.tagName === 'INPUT' && active.closest('.pane')) { deferred = true; return; }
     deferred = false;
-    const keep = focusKey ?? active?.dataset?.k ?? (active?.id?.startsWith('key-') ? active.id : null);
+    const keep = focusKey ?? active?.dataset?.k ?? (active?.id === 'hub-ask-input' || active?.id?.startsWith('key-') ? active.id : null);
     hideTip();
     const scroll = $('pane-' + tab).closest('.body').scrollTop;
     head();
     const pane = $(`pane-${tab}`);
-    const same = render.tab === tab; render.tab = tab;
+    const viewKey = tab === 'home' ? (ui.hubView ? `home:${ui.hubView}` : 'home') : tab;
+    const same = render.view === viewKey; render.view = viewKey; render.tab = tab;
     const before = new Set([...pane.querySelectorAll('[data-anim]')].filter(shown).map((n) => n.dataset.anim));
     // A page with a list fits it to the room left and pages it; any other page scrolls.
     const draw = () => { pane.replaceChildren(...PANES[tab]().flat().filter(Boolean));
-    pane.classList.toggle('paged', !!pane.querySelector('.pagebox')); keepGone(); };
+    pane.classList.toggle('is-orbit', tab === 'home' && !ui.hubView);
+    pane.classList.toggle('is-tdetail', tab === 'home' && ui.hubView === 'task' && !!ui.taskDetail);
+    pane.classList.toggle('paged', !!pane.querySelector('.pagebox') || (tab === 'home' && (!ui.hubView || (ui.hubView === 'task' && !!ui.taskDetail)))); keepGone(); };
     draw();
     // Lists show as many rows as fit: drawn once to measure, again if a different number fits.
     if (fit()) draw();
@@ -1204,6 +1715,7 @@
   const TABS = Object.keys(PANES);
   const navi = (t) => $(`nav-${t}`);
   function show(name, focus = false) {
+    if (name === 'home') { ui.hubView = null; ui.taskDetail = null; }
     // Pages that became Abilities tabs (and Memory's old Skills tab) open that tab.
     if (ABILITY_TABS.some(([id]) => id === name)) { ui.tabs.abilities = name; name = 'abilities'; }
     if (!PANES[name]) name = name === 'settings' ? 'model' : 'home';
@@ -1248,7 +1760,7 @@
   // Radio groups: arrows move the choice, like the setup guide's.
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !e.defaultPrevented && tipFor) { e.preventDefault(); hideTip(); return; }
-    if (e.key === 'Escape' && !e.defaultPrevented) { const was = ui.arm; if (ui.key) closeKey(); else if (disarm()) render(was ?? undefined); else hide(); return; }
+    if (e.key === 'Escape' && !e.defaultPrevented) { const was = ui.arm; if (ui.key) closeKey(); else if (disarm()) render(was ?? undefined); else if (tab === 'home' && ui.hubView === 'task' && ui.taskDetail) { ui.taskDetail = null; render(null, true); } else if (tab === 'home' && ui.hubView) { ui.hubView = null; render(null, true); } else hide(); return; }
     const tl = e.target.closest?.('[role="tablist"]');
     if (tl && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       e.preventDefault();
@@ -1275,13 +1787,15 @@
   const body = $('frame');
   body.addEventListener('animationend', (e) => {
     if (e.target !== body) return;
-    if (e.animationName === 'crt-on' && body.classList.contains('opening')) body.classList.remove('opening');
-    else if (e.animationName === 'crt-off' && body.classList.contains('shutting')) { body.classList.remove('shutting'); body.classList.add('shut'); }
+    if ((e.animationName === 'crt-on' || e.animationName === 'panel-in') && body.classList.contains('opening')) body.classList.remove('opening');
+    else if ((e.animationName === 'crt-off' || e.animationName === 'panel-out') && body.classList.contains('shutting')) { body.classList.remove('shutting'); body.classList.add('shut'); }
   });
   window.__panelOpen = (fromBottom = false) => {
+    panelWide = false;
     body.classList.remove('shut', 'shutting', 'opening');
     // Jarvis switches on with the panel, and waves if it's been a while.
-    if (avatar) { avatar.kit.vanish(null, true); setTimeout(() => { avatar.appear(); if (Date.now() - seen.opened > 10 * 60e3) setTimeout(() => avatar.act('wave'), 500); seen.opened = Date.now(); }, REDUCED.matches ? 0 : 120); }
+    for (const a of [avatar, hubAvatar]) if (a) { a.kit.vanish(null, true); setTimeout(() => { a.appear(); if (Date.now() - seen.opened > 10 * 60e3) setTimeout(() => a.act('wave'), 500); }, REDUCED.matches ? 0 : 120); }
+    seen.opened = Date.now();
     body.classList.toggle('from-bottom', !!fromBottom);
     if (REDUCED.matches) return render(null, false);
     void body.offsetWidth;
@@ -1457,6 +1971,10 @@
       if (s.voice && id.startsWith('speechlang:')) { s.voice.lang = id.slice(11); s.voice.langOnline = ['ar-SA', 'he-IL'].includes(s.voice.lang) ? true : null; setTimeout(() => window.__panel({ kind: 'state', state: s }), 120); }
       if (s.voice && id.startsWith('listensecs:')) { s.voice.listenSecs = Number(id.slice(11)); setTimeout(() => window.__panel({ kind: 'state', state: s }), 120); }
       // Removing a row (a skill, connection, job, fact or commitment) comes back as new state, as from the sidecar.
+      if (args.msg?.type === 'panel_ask' && typeof args.msg.text === 'string') {
+        s.recent.unshift({ at: Date.now(), kind: 'ask', text: args.msg.text });
+        setTimeout(() => { window.__panel({ kind: 'state', state: s }); note(`Sent: “${args.msg.text.slice(0, 40)}”`); }, 120);
+      }
       const gone = [[/^skill:forget:(.+)$/, 'skills', (x, v) => x.slug === v], [/^mcp:remove:(.+)$/, 'connections', (x, v) => x.name === v], [/^job:remove:(.+)$/, 'jobs', (x, v) => x.id === v],
         [/^forget:(.+)$/, 'facts', (x, v) => x.id === v], [/^(?:done|drop):(.+)$/, 'commitments', (x, v) => x.id === v]].find(([re]) => re.test(id));
       if (gone) { const v = id.match(gone[0])[1]; s[gone[1]] = s[gone[1]].filter((x) => !gone[2](x, v)); setTimeout(() => window.__panel({ kind: 'state', state: s }), Number(q.get('lag') ?? 120)); }

@@ -667,5 +667,15 @@ html, body { height: 100%; background: transparent; }
 .td-dash { color: var(--ink-3); }
 .td-star { display: inline-grid; place-items: center; color: #10b981; }
 
+/* ---------- Full Size mode ---------- */
+.frame.is-full { border-radius: 12px; }
+.head-full[aria-pressed="true"] { --bc: rgba(94, 242, 214, 0.48); --fill: rgba(94, 242, 214, 0.14); color: var(--accent); }
+.frame.is-full .hub-stage { transform: scale(1.28); transform-origin: center; }
+.frame.is-full .hub-ask { width: min(680px, 92%); margin-inline: auto; }
+.frame.is-full .pane:not(.is-orbit):not(.is-tdetail) { max-width: 980px; width: 100%; margin-inline: auto; }
+.frame.is-full .tlist { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.frame.is-full .td-grid { grid-template-columns: 248px minmax(0, 1fr) 280px; gap: 14px; }
+.frame.is-full .td-wrap { padding: 4px 6px; gap: 14px; }
+
 /* Arabic and Hebrew in a list (dir=auto on the text): the Arabic font first, for its own word spacing. */
 .item .text:dir(rtl) { font-family: "Jarvis Arabic RTL", var(--mono); }

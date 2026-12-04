@@ -595,13 +595,28 @@ fn panel_hide(app: AppHandle) {
     hide_panel(&app, "panel");
 }
 
-/// Resizes the panel window cleanly while keeping it anchored near the tray icon and inside the screen bounds.
+/// Resizes the panel window cleanly — either to the full usable screen area (`full: true`) or sized around the tray icon.
 #[tauri::command]
-fn panel_resize(app: AppHandle, width: f64, height: f64) {
+fn panel_resize(app: AppHandle, width: f64, height: f64, full: Option<bool>) {
     let Some(w) = app.get_webview_window(PANEL_LABEL) else { return };
+    if full == Some(true) {
+        let monitor = w.current_monitor().ok().flatten().or_else(|| app.primary_monitor().ok().flatten());
+        if let Some(m) = monitor {
+            let s = m.scale_factor();
+            let wa = m.work_area();
+            let (ax, ay, aw, ah) = (wa.position.x as f64, wa.position.y as f64, wa.size.width as f64, wa.size.height as f64);
+            let margin = 8.0 * s;
+            let pw = (aw - 2.0 * margin).max(PANEL_W * s);
+            let ph = (ah - 2.0 * margin).max(PANEL_H * s);
+            set_panel_size(&w, pw, ph, s);
+            set_panel_position(&w, ax + margin, ay + margin, s);
+            let _ = w.set_focus();
+        }
+        return;
+    }
     let rect = app.tray_by_id("jarvis").and_then(|t| t.rect().ok().flatten());
-    let cw = if width.is_finite() { width.clamp(420.0, 1180.0) } else { PANEL_W };
-    let ch = if height.is_finite() { height.clamp(420.0, 820.0) } else { PANEL_H };
+    let cw = if width.is_finite() { width.clamp(420.0, 1400.0) } else { PANEL_W };
+    let ch = if height.is_finite() { height.clamp(420.0, 960.0) } else { PANEL_H };
     PANEL_FROM_BOTTOM.store(place_panel_sized(&app, &w, rect, cw, ch), Ordering::SeqCst);
 }
 
@@ -767,8 +782,8 @@ fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
             let b = WebviewWindowBuilder::new(app, PANEL_LABEL, WebviewUrl::App("panel/index.html".into()))
                 .title("Jarvis")
                 .inner_size(PANEL_W, PANEL_H)
-                .resizable(false)
-                .maximizable(false)
+                .resizable(true)
+                .maximizable(true)
                 .minimizable(false)
                 .decorations(false)
                 // macOS: the first click acts even while another app is active, instead of only activating Jarvis.

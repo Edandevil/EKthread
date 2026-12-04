@@ -19,13 +19,19 @@
   const ui = {
     key: null, kind: {}, arm: null, add: { label: '', url: '', key: '', images: false }, addSent: null,
     pg: {}, per: {}, base: {}, rec: null, mtab: 'facts', tabs: {}, q: '', bindShown: new Set(),
-    hubView: null, taskTab: 'tasks', taskDetail: null, taskStep: 3, taskRole: 'single', taskRunning: true, learnTab: 'facts', lastSettings: 'model', askDraft: '',
+    hubView: null, taskTab: 'tasks', taskDetail: null, taskStep: 3, taskRole: 'single', taskRunning: true, learnTab: 'facts', lastSettings: 'model', askDraft: '', full: false,
   };
-  let panelWide = false;
-  function syncPanelSize(wide) {
-    if (wide === panelWide) return;
-    panelWide = wide;
-    if (TAURI) invoke('panel_resize', { width: wide ? 980 : 560, height: wide ? 640 : 560 }).catch(() => {});
+  let panelSizeMode = 'compact';
+  function syncPanelSize(isDetail) {
+    const mode = ui.full ? 'full' : isDetail ? 'detail' : 'compact';
+    if (mode === panelSizeMode) return;
+    panelSizeMode = mode;
+    if (TAURI) {
+      const args = mode === 'full' ? { width: 1920, height: 1080, full: true }
+        : mode === 'detail' ? { width: 980, height: 640, full: false }
+        : { width: 560, height: 560, full: false };
+      invoke('panel_resize', args).catch(() => {});
+    }
   }
   let armTimer = 0;
   const disarm = () => { clearTimeout(armTimer); if (ui.arm) { ui.arm = null; return true; } return false; };
@@ -237,9 +243,15 @@
     frame.classList.toggle('is-sub', isSub);
     frame.classList.toggle('is-detail', isDetail);
     frame.classList.toggle('is-settings', isSettings);
-    const hb = $('head-hub'), sb = $('head-settings');
+    frame.classList.toggle('is-full', !!ui.full);
+    const hb = $('head-hub'), sb = $('head-settings'), fb = $('head-full');
     if (hb) hb.hidden = isHub || isSub;
     if (sb) { sb.hidden = isSettings; sb.classList.toggle('flag', s.state === 'off'); }
+    if (fb) {
+      fb.setAttribute('aria-pressed', String(!!ui.full));
+      fb.textContent = ui.full ? '⤡ Exit full' : '⤢ Full';
+      fb.title = ui.full ? 'Return to compact size' : 'View in full size';
+    }
     if (isSettings) ui.lastSettings = tab;
     updateButton();
     react();
@@ -270,8 +282,13 @@
     if (fresh) freshTimer = setTimeout(() => state && updateButton(), FRESH - (Date.now() - u.result.at) + 50);
   }
   $('head-update').addEventListener('click', () => act(state?.update?.available ? 'install_update' : 'update'));
-  $('head-hub')?.addEventListener('click', () => { ui.hubView = null; if (tab !== 'home') show('home'); else render(null, true); });
-  $('head-settings')?.addEventListener('click', () => { ui.hubView = null; show(ui.lastSettings || 'model'); });
+  $('head-hub')?.addEventListener('click', () => { ui.hubView = null; ui.taskDetail = null; if (tab !== 'home') show('home'); else render(null, true); });
+  $('head-settings')?.addEventListener('click', () => { ui.hubView = null; ui.taskDetail = null; show(ui.lastSettings || 'model'); });
+  const toggleFull = () => { ui.full = !ui.full; render(null, false); };
+  $('head-full')?.addEventListener('click', toggleFull);
+  document.querySelector('.head')?.addEventListener('dblclick', (e) => {
+    if (!e.target.closest('button, a, input, select')) toggleFull();
+  });
   // Quit asks first: the first press turns it into Confirm for 4 s, the second quits.
   const quitB = $('head-quit');
   let quitTimer = 0;
@@ -1760,7 +1777,7 @@
   // Radio groups: arrows move the choice, like the setup guide's.
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !e.defaultPrevented && tipFor) { e.preventDefault(); hideTip(); return; }
-    if (e.key === 'Escape' && !e.defaultPrevented) { const was = ui.arm; if (ui.key) closeKey(); else if (disarm()) render(was ?? undefined); else if (tab === 'home' && ui.hubView === 'task' && ui.taskDetail) { ui.taskDetail = null; render(null, true); } else if (tab === 'home' && ui.hubView) { ui.hubView = null; render(null, true); } else hide(); return; }
+    if (e.key === 'Escape' && !e.defaultPrevented) { const was = ui.arm; if (ui.key) closeKey(); else if (disarm()) render(was ?? undefined); else if (tab === 'home' && ui.hubView === 'task' && ui.taskDetail) { ui.taskDetail = null; render(null, true); } else if (tab === 'home' && ui.hubView) { ui.hubView = null; render(null, true); } else if (ui.full) { ui.full = false; render(null, false); } else hide(); return; }
     const tl = e.target.closest?.('[role="tablist"]');
     if (tl && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       e.preventDefault();
@@ -1791,7 +1808,7 @@
     else if ((e.animationName === 'crt-off' || e.animationName === 'panel-out') && body.classList.contains('shutting')) { body.classList.remove('shutting'); body.classList.add('shut'); }
   });
   window.__panelOpen = (fromBottom = false) => {
-    panelWide = false;
+    panelSizeMode = null;
     body.classList.remove('shut', 'shutting', 'opening');
     // Jarvis switches on with the panel, and waves if it's been a while.
     for (const a of [avatar, hubAvatar]) if (a) { a.kit.vanish(null, true); setTimeout(() => { a.appear(); if (Date.now() - seen.opened > 10 * 60e3) setTimeout(() => a.act('wave'), 500); }, REDUCED.matches ? 0 : 120); }

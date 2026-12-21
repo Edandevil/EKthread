@@ -92,6 +92,7 @@ export default function App() {
     'frame',
     isHub ? 'is-home' : '', isSub ? 'is-sub' : '', isDetail ? 'is-detail' : '', isSettings ? 'is-settings' : '',
     u.full ? 'is-full' : '',
+    u.side === false ? 'is-noside' : '',
     // The open/close animation, played by the shell's signals.
     S.store.open?.fromBottom != null && !(S.store.open?.shut) ? 'opening' : '',
     S.store.open?.shutting ? 'shutting' : '',

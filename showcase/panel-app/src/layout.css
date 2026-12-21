@@ -737,3 +737,10 @@
 
 /* Arabic and Hebrew in a list (dir=auto on the text): the Arabic font first, for its own word spacing. */
 .item .text:dir(rtl) { font-family: "Orvix Arabic RTL", var(--mono); }
+
+/* ---------- window controls (desktop titlebar cluster, top-right) ---------- */
+.winbtns { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: 2px; padding-inline-start: 8px; margin-inline-end: -6px; }
+.winbtns::before { content: ''; width: 1px; height: 16px; background: var(--line); margin-inline-end: 6px; }
+.winbtn { width: 26px; height: 24px; padding: 0; border-radius: 6px; border: 0; --fill: transparent; box-shadow: none; }
+.winbtn:hover { --bc: var(--line-hi); }
+.winbtn-close:hover { --bc: hsl(var(--danger-line)); --fill: var(--danger-soft); color: hsl(var(--danger)); }

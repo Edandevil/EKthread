@@ -18,7 +18,7 @@ export const store = {
     key: null, kind: {}, arm: null, gone: new Map(), quitArm: false,
     add: { label: '', url: '', key: '', images: false }, addSent: null,
     pg: {}, per: {}, base: {}, mtab: 'facts', tabs: {}, q: '', bindShown: new Set(),
-    hubView: null, taskTab: 'tasks', taskDetail: null, taskStep: 3, taskRole: 'single', taskRunning: true,
+    hubView: null, taskTab: 'tasks', taskDetail: null, taskStep: 3, taskRole: 'single', taskRunning: true, side: true,
     learnTab: 'facts', lastSettings: 'model', askDraft: '', full: false, chat: {}, chatReplies: 0,
   },
   open: null, // window animation state from Rust: { fromBottom } | { shutting } | { shut }
@@ -46,6 +46,9 @@ export const act = (id, away = false) => { if (away) hidePanel(); send({ type: '
 export const invoke = (cmd, args) => (TAURI() ?? previewInvoke)?.(cmd, args);
 export const send = (msg) => { try { invoke('sidecar_send', { msg }); } catch {} };
 export const hidePanel = () => { try { invoke('panel_hide'); } catch {} };
+export const minimizePanel = () => { try { invoke('panel_minimize'); } catch {} };
+// The titlebar's sidebar toggle: only meaningful where the sidebar exists (settings pages).
+export const toggleSide = () => { store.ui.side = !store.ui.side; disarm(); emit(); };
 
 let armTimer = 0;
 export const disarm = () => { clearTimeout(armTimer); if (store.ui.arm) { store.ui.arm = null; emit(); return true; } return false; };

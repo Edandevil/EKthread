@@ -589,6 +589,13 @@ fn relaunch(app: AppHandle) {
     app.restart();
 }
 
+/// The panel's titlebar minimize button: the window goes to the taskbar until it's restored.
+/// (Hiding — the tray behavior — stays panel_hide; this is a real minimize so the ✕ can differ.)
+#[tauri::command]
+fn panel_minimize(app: AppHandle) {
+    let _ = app.get_webview_window("panel").map(|w| w.minimize());
+}
+
 /// The panel's Esc, or an action that happens somewhere else (asking, the setup guide).
 #[tauri::command]
 fn panel_hide(app: AppHandle) {
@@ -1978,7 +1985,7 @@ fn main() {
         .manage(HighlightChord(Mutex::new(vec!["control".into(), "command".into()])))
         .manage(VoiceModel(Mutex::new(None)))
         .manage(PermGuide(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, panel_hide, panel_resize, pick_folder, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
+        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, panel_minimize, panel_hide, panel_resize, pick_folder, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
         .on_menu_event(|app, e| match e.id.as_ref() {
             "quit" => app.exit(0),
             "restart" => spawn_sidecar(app),

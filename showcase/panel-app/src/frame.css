@@ -55,3 +55,7 @@
   .frame.opening, .frame.from-bottom.opening, .frame.shutting, .enter > *, .enter .list > li,
   .leaving, .grow, .shut-blk { animation: none; }
 }
+
+/* The titlebar sidebar toggle: settings pages without their column. */
+.frame.is-noside .split { grid-template-columns: minmax(0, 1fr); }
+.frame.is-noside .side { display: none; }

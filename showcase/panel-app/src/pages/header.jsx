@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@/ui/button.jsx';
 import * as S from '@/lib/store.js';
 import { Orvix } from '@/Orvix.jsx';
+import { Ico, WINSVG } from '@/lib/icons.jsx';
 
 const FRESH = 6000;
 
@@ -68,6 +69,8 @@ export function Header({ s, tab }) {
   }, []);
   const { label, aria, off } = updateLabel(s.update, s.version);
   const armed = u.quitArm;
+  // On the compact tray the titlebar cluster takes the right side: the update button shrinks to an icon.
+  const compact = !!S.TAURI() && !u.full;
 
   return (
     <header className="head">
@@ -79,12 +82,12 @@ export function Header({ s, tab }) {
             <span className={`led${st.state === 'ready' ? ' on' : st.state === 'busy' ? ' busy' : ''}`} aria-hidden="true" />
           </span>
           <h1 id="title">{s.name ?? 'Orvix'}</h1>
-          <span className="ver">v{s.version}</span>
-          <Button id="head-update" variant={s.update.available && !s.update.installing && !s.update.done ? 'default' : 'ghost'} size="mini"
+          {compact ? null : <span className="ver">v{s.version}</span>}
+          <Button id="head-update" variant={s.update.available && !s.update.installing && !s.update.done ? 'default' : 'ghost'} size={compact ? 'iconSm' : 'mini'}
             disabled={off}
-            title={s.update.result && !s.update.result.ok && !s.update.available && !s.update.checking ? s.update.result.error ?? "Couldn't check for updates." : ''}
+            title={compact ? `${label}${s.update.result && !s.update.result.ok && !s.update.available && !s.update.checking ? `. ${s.update.result.error ?? "Couldn't check for updates."}` : ''}` : s.update.result && !s.update.result.ok && !s.update.available && !s.update.checking ? s.update.result.error ?? "Couldn't check for updates." : ''}
             aria-label={aria} data-k="head-update"
-            onClick={() => S.act(s.update.available ? 'install_update' : 'update')}>{label}</Button>
+            onClick={() => S.act(s.update.available ? 'install_update' : 'update')}>{compact ? <Ico m={WINSVG.refresh} /> : label}</Button>
           <div className="head-right">
             {!isHub && !isSub ? (
               <Button variant="ghost" size="mini" className="head-nav" data-k="head-hub" aria-label="Back to Radial Hub"
@@ -94,10 +97,34 @@ export function Header({ s, tab }) {
               <Button variant="ghost" size="mini" className={`head-nav${st.state === 'off' ? ' flag' : ''}`} data-k="head-settings" aria-label="Open Settings"
                 onClick={() => { u.hubView = null; u.taskDetail = null; S.show(u.lastSettings || 'model'); }}>Settings</Button>
             ) : null}
-            <Button variant="ghost" size="mini" className="head-nav head-full" data-k="head-full"
-              aria-pressed={String(!!u.full)} aria-label={u.full ? 'Return to compact size' : 'View in full size'}
-              title={u.full ? 'Return to compact size' : 'View in full size'}
-              onClick={() => { u.full = !u.full; S.refresh(); }}>{u.full ? '⤡ Exit full' : '⤢ Full'}</Button>
+            {/* The desktop titlebar cluster: sidebar toggle, minimize, restore/maximize, close.
+                Minimize needs the real window, so the whole group is desktop-only (the preview
+                keeps the ← Hub / Settings / Full text buttons instead). Desktop replaces the
+                ⤢ Full text button with the restore glyph. */}
+            {S.TAURI() ? (
+              <div className="winbtns" role="group" aria-label="Window controls">
+                {!isHub && !isSub ? (
+                  <Button variant="ghost" size="iconSm" className="winbtn" data-k="win-side" aria-pressed={String(u.side !== false)}
+                    aria-label={u.side === false ? 'Show the settings sidebar' : 'Hide the settings sidebar'}
+                    title={u.side === false ? 'Show the settings sidebar' : 'Hide the settings sidebar'}
+                    onClick={() => S.toggleSide()}><Ico m={WINSVG.side} /></Button>
+                ) : null}
+                <Button variant="ghost" size="iconSm" className="winbtn" data-k="win-min" aria-label="Minimize Orvix" title="Minimize"
+                  onClick={() => S.minimizePanel()}><Ico m={WINSVG.min} /></Button>
+                <Button variant="ghost" size="iconSm" className="winbtn" data-k="win-full"
+                  aria-pressed={String(!!u.full)} aria-label={u.full ? 'Return to compact size' : 'View in full size'}
+                  title={u.full ? 'Return to compact size' : 'View in full size'}
+                  onClick={() => { u.full = !u.full; S.refresh(); }}><Ico m={u.full ? WINSVG.restore : WINSVG.max} /></Button>
+                <Button variant="ghost" size="iconSm" className="winbtn winbtn-close" data-k="win-close" aria-label="Close Orvix's panel" title="Close"
+                  onClick={() => S.hidePanel()}><Ico m={WINSVG.close} /></Button>
+              </div>
+            ) : null}
+            {!S.TAURI() ? (
+              <Button variant="ghost" size="mini" className="head-nav head-full" data-k="head-full"
+                aria-pressed={String(!!u.full)} aria-label={u.full ? 'Return to compact size' : 'View in full size'}
+                title={u.full ? 'Return to compact size' : 'View in full size'}
+                onClick={() => { u.full = !u.full; S.refresh(); }}>{u.full ? '⤡ Exit full' : '⤢ Full'}</Button>
+            ) : null}
             <button type="button" className="link danger arm head-quit" id="head-quit" data-k="head-quit"
               aria-pressed={String(armed)} aria-label={armed ? 'Confirm: quit Orvix' : 'Quit Orvix'}
               onClick={S.armQuit}>

@@ -1,10 +1,9 @@
-// The header: Orvix's canvas (on subpages; the hub shows it centered instead), brand, version,
-// the updates button, and the view switchers. Quit asks first; the update button is updated in
-// place so it keeps focus.
+// The header: brand + status + the updates button, the view switchers, and the desktop
+// titlebar cluster (window controls). Quit asks in a dialog; the update button is updated
+// in place so it keeps focus. (Orvix itself lives on the hub now, not in the header.)
 import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@/ui/button.jsx';
 import * as S from '@/lib/store.js';
-import { Orvix } from '@/Orvix.jsx';
 import { Ico, WINSVG } from '@/lib/icons.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/ui/dialog.jsx';
 
@@ -35,21 +34,12 @@ export function Header({ s, tab }) {
   const isDetail = tab === 'home' && u.hubView === 'task' && !!u.taskDetail;
   const isSettings = tab !== 'home';
   const s0 = s.status;
-  const pose = s.busy ? 'think' : s0.state === 'off' ? 'concerned' : null;
 
-  // The header's Orvix: your look, reacting to what's going on (wave on look changes, a quip line).
+  // The header quip: a short line when the look changes or an update lands (Orvix lives on the hub).
   const [quip, setQuip] = useState(null);
   const [quitAsk, setQuitAsk] = useState(false);
   const seen = useRef({ look: null, update: null, quipTimer: 0 });
-  const avatarRef = useRef(null);
   useEffect(() => {
-    const a = avatarRef.current?.raw;
-    if (a) {
-      a.pose = pose;
-      if (seen.current.look && s.look !== seen.current.look) { a.setLook(s.look); a.act('wave'); }
-      else a.setLook(s.look);
-      a.setForm(s.size);
-    }
     if (seen.current.look && s.look !== seen.current.look) {
       const text = S.QUIPS[s.look] ?? 'Hi!';
       setQuip(text);
@@ -63,7 +53,7 @@ export function Header({ s, tab }) {
       seen.current.quipTimer = setTimeout(() => setQuip(null), 2600);
     }
     seen.current.look = s.look; seen.current.update = s.update.available;
-  }, [s.look, s.update.available, s.busy, s.size, pose, s.update.checking]);
+  }, [s.look, s.update.available, s.busy, s.size, s.update.checking]);
   // "Up to date" shows for a few seconds after a check, then goes back.
   const [, bump] = useState(0);
   useEffect(() => {
@@ -76,7 +66,6 @@ export function Header({ s, tab }) {
 
   return (
     <header className="head">
-      <Orvix ref={avatarRef} w={100} h={74} y={0.55} look={s.look} form={s.size} pose={pose} className="avatar" />
       <div className="head-text">
         <div className="who">
           <span className="brand-badge">

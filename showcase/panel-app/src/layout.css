@@ -52,16 +52,11 @@
 
 /* ---------- header: avatar, status, update, quit ---------- */
 .head {
-  display: flex; align-items: center; gap: 8px; padding: 8px var(--gut) 8px 6px;
+  min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 8px var(--gut) 8px 12px;
   background: linear-gradient(180deg, hsl(var(--secondary)) 0%, transparent 100%);
 }
 .frame.is-home .head { padding: 10px var(--gut); }
-.frame.is-home .head .avatar { display: none; }
 .head-text { min-width: 0; flex: 1; display: grid; }
-.avatar {
-  flex: none; width: 96px; height: 72px; margin-inline-end: -8px;
-  background: radial-gradient(closest-side, hsl(var(--primary) / 0.16), transparent) 50% 90% / 68% 24% no-repeat;
-}
 .head-text .by, .head-text .saying { grid-area: 2 / 1; }
 .saying {
   margin: 4px 0 0; font: 600 var(--t-body)/1.4 var(--sans); color: hsl(var(--primary));
@@ -558,7 +553,6 @@
 
 /* ---------- Task Detail 3-Column Layout (Image 3 structure, empty center) ---------- */
 .frame.is-detail .head { padding: 6px var(--gut); }
-.frame.is-detail .head .avatar { width: 64px; height: 48px; }
 .pane.is-tdetail { padding: 10px 0 12px; gap: 0; overflow: hidden; }
 .td-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .td-head {

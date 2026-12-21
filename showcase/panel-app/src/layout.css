@@ -744,3 +744,8 @@
 .winbtn { width: 26px; height: 24px; padding: 0; border-radius: 6px; border: 0; --fill: transparent; box-shadow: none; }
 .winbtn:hover { --bc: var(--line-hi); }
 .winbtn-close:hover { --bc: hsl(var(--danger-line)); --fill: var(--danger-soft); color: hsl(var(--danger)); }
+
+/* The armed quit: the ✕ grows into a red Quit pill for its 4-second confirm window. */
+.winbtn-armed { height: 24px; padding: 0 9px; border-radius: 999px; font: 700 11px/1 var(--sans); animation: ah-pulse 800ms ease-in-out infinite; }
+@keyframes ah-pulse { 50% { filter: brightness(1.1); } }
+.winbtn-armed:focus-visible { outline-offset: -2px; }

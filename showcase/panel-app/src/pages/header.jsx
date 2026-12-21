@@ -114,8 +114,16 @@ export function Header({ s, tab }) {
                   aria-pressed={String(!!u.full)} aria-label={u.full ? 'Return to compact size' : 'View in full size'}
                   title={u.full ? 'Return to compact size' : 'View in full size'}
                   onClick={() => { u.full = !u.full; S.refresh(); }}><Ico m={u.full ? WINSVG.restore : WINSVG.max} /></Button>
-                <Button variant="ghost" size="iconSm" className="winbtn winbtn-close" data-k="win-close" aria-label="Quit Orvix" title="Quit"
-                  onClick={() => { S.act('quit'); }}><Ico m={WINSVG.close} /></Button>
+                {/* The ✕ asks first: pressed, it becomes a red Quit pill for 4 s; pressed again it quits. */}
+                {u.arm === 'win-quit' ? (
+                  <Button variant="destructive" size="sm" className="winbtn-armed" data-k="win-quit"
+                    aria-pressed="true" aria-label="Confirm: quit Orvix" title="Press again to quit"
+                    onClick={() => { S.disarm(); S.act('quit'); }}>Quit</Button>
+                ) : (
+                  <Button variant="ghost" size="iconSm" className="winbtn winbtn-close" data-k="win-close"
+                    aria-label="Quit Orvix" title="Quit"
+                    onClick={() => S.arm('win-quit')}><Ico m={WINSVG.close} /></Button>
+                )}
               </div>
             ) : null}
             {!S.TAURI() ? (

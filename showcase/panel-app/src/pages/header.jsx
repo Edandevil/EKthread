@@ -68,7 +68,6 @@ export function Header({ s, tab }) {
     return () => clearInterval(t);
   }, []);
   const { label, aria, off } = updateLabel(s.update, s.version);
-  const armed = u.quitArm;
   // On the compact tray the titlebar cluster takes the right side: the update button shrinks to an icon.
   const compact = !!S.TAURI() && !u.full;
 
@@ -115,8 +114,8 @@ export function Header({ s, tab }) {
                   aria-pressed={String(!!u.full)} aria-label={u.full ? 'Return to compact size' : 'View in full size'}
                   title={u.full ? 'Return to compact size' : 'View in full size'}
                   onClick={() => { u.full = !u.full; S.refresh(); }}><Ico m={u.full ? WINSVG.restore : WINSVG.max} /></Button>
-                <Button variant="ghost" size="iconSm" className="winbtn winbtn-close" data-k="win-close" aria-label="Close Orvix's panel" title="Close"
-                  onClick={() => S.hidePanel()}><Ico m={WINSVG.close} /></Button>
+                <Button variant="ghost" size="iconSm" className="winbtn winbtn-close" data-k="win-close" aria-label="Quit Orvix" title="Quit"
+                  onClick={() => { S.act('quit'); }}><Ico m={WINSVG.close} /></Button>
               </div>
             ) : null}
             {!S.TAURI() ? (
@@ -125,11 +124,6 @@ export function Header({ s, tab }) {
                 title={u.full ? 'Return to compact size' : 'View in full size'}
                 onClick={() => { u.full = !u.full; S.refresh(); }}>{u.full ? '⤡ Exit full' : '⤢ Full'}</Button>
             ) : null}
-            <button type="button" className="link danger arm head-quit" id="head-quit" data-k="head-quit"
-              aria-pressed={String(armed)} aria-label={armed ? 'Confirm: quit Orvix' : 'Quit Orvix'}
-              onClick={S.armQuit}>
-              <span className="no" aria-hidden="true">Quit</span><span className="yes" aria-hidden="true">Confirm</span>
-            </button>
           </div>
         </div>
         <p className={`by${quip ? ' quiet' : ''}`} />

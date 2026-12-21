@@ -25,7 +25,7 @@ for (const [, id, label] of looks) assert.ok(guide.includes(`['${id}', '${label}
   const obj = (text, name) => new Function(`return ${text.match(new RegExp(`const ${name} = (\\{[^}]*\\})`))[1]}`)();
   const said = obj(side, 'LOOK_GREETINGS');
   assert.deepEqual(Object.keys(said), looks.map((m) => m[1]), 'a greeting for every look');
-  assert.deepEqual(obj(src('../../../panel/panel.js'), 'QUIPS'), said, 'Settings shows the spoken greeting');
+  assert.deepEqual(obj(src('../../../panel-app/src/lib/store.js'), 'QUIPS'), said, 'Settings shows the spoken greeting');
   assert.deepEqual(obj(guide, 'LOOK_QUIPS'), said, 'the setup guide shows the spoken greeting');
   const set = side.slice(side.indexOf('function setLook('), side.indexOf('\n}\n', side.indexOf('function setLook(')));
   assert.match(set, /if \(changed && VOICE_ON\(\) && !busy\)/, 'only for a new look, with voice on, and not over a reply');
@@ -99,5 +99,5 @@ for (const who of ['sarah', 'adrian', 'rita', 'ultren', 'glayos']) {
 assert.match(side, /const DEFAULT_LOOK = 'orvix';/);
 assert.match(side, /look: DEFAULT_LOOK, introDone/, 'a fresh install starts as ORVIX');
 assert.match(side, /if \(!LOOKS\.some\(\(\[id\]\) => id === config\.look\)\) config\.look = DEFAULT_LOOK;/, 'a gone look falls back to ORVIX');
-assert.ok(!/'anime'|Anime Girl/.test(side + guide + src('../../../panel/panel.js') + src('../../../orvix/host.js') + src('../../../orvix/people.js')), 'Anime Girl is gone');
+assert.ok(!/'anime'|Anime Girl/.test(side + guide + src('../../../panel-app/src/lib/store.js') + src('../../../orvix/host.js') + src('../../../orvix/people.js')), 'Anime Girl is gone');
 assert.equal(window.Orvix.people.anime, undefined);

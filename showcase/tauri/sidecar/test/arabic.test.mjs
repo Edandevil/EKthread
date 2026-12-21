@@ -34,7 +34,7 @@ for (const f of ['agent-panel.js', 'agent-home.js', 'ask-bar.js']) {
 for (const f of ['agent-panel.js', 'agent-home.js']) {
   assert.match(js(f), /var\(--sans\)/, `${f}: sans text takes the --sans token`);
 }
-for (const scope of ['desktop.html', 'onboarding/onboarding.css']) {
+for (const scope of ['desktop.html', 'onboarding/onboarding.css', 'panel-app/src/theme.css']) {
   const css = read(scope);
   assert.match(css, /--mono:\s*"Martian Mono",\s*"Orvix Arabic"/, `${scope}: the mono stack has the Arabic letters after Martian Mono`);
   assert.match(css, /--sans:[^;]*"Orvix Arabic"/, `${scope}: the sans stack carries Arabic too`);

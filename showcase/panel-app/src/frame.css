@@ -1,0 +1,57 @@
+/* Layout-only rules Tailwind utilities don't express: the frame chrome, window open/close
+   timing (main.rs waits PANEL_SHUT_MS), staggered rows, and the radial-hub geometry.
+   Colors all come from the tokens in theme.css. */
+
+.frame {
+  height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 16px;
+  color: hsl(var(--foreground));
+  background:
+    radial-gradient(520px 300px at 14% -6%, hsl(247 73% 63% / 0.08), transparent 70%),
+    radial-gradient(420px 300px at 96% 6%, hsl(247 73% 63% / 0.04), transparent 72%),
+    hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  box-shadow: inset 0 1px 0 hsl(var(--edge-hi) / 0.8), var(--shadow-frame);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  transform-origin: 50% 0;
+}
+.frame.from-bottom { transform-origin: 50% 100%; }
+/* The one inset card highlight + quiet elevation, as a Tailwind extension point. */
+.hi { box-shadow: inset 0 1px 0 hsl(var(--edge-hi) / 0.85), var(--shadow-card); }
+.hi-pop { box-shadow: inset 0 1px 0 hsl(var(--edge-hi) / 0.85), var(--shadow-pop); }
+.frame.from-bottom.opening { animation: panel-in-bottom 240ms var(--ease) both; }
+.frame.opening { animation: panel-in 240ms var(--ease) both; }
+@keyframes panel-in {
+  0% { transform: translateY(-6px) scale(0.97); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes panel-in-bottom {
+  0% { transform: translateY(6px) scale(0.97); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+.frame.shutting { animation: panel-out 150ms cubic-bezier(0.4, 0, 1, 1) both; pointer-events: none; }
+@keyframes panel-out {
+  0% { transform: none; opacity: 1; }
+  100% { transform: scale(0.97); opacity: 0; }
+}
+.frame.shut { opacity: 0; }
+/* Staggered row entrances (rows set --i from the header's index). */
+.enter > *, .enter .list > li { animation: row-in 220ms var(--ease) both; animation-delay: calc(var(--i, 0) * 20ms); }
+@keyframes row-in {
+  0% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: none; }
+}
+.leaving { animation: row-out 180ms var(--ease) both; pointer-events: none; }
+@keyframes row-out {
+  0% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateX(6px); }
+}
+.grow { animation: grow-in 200ms var(--ease); transform-origin: 50% 30%; }
+@keyframes grow-in { from { transform: scale(0.9); opacity: 0; } }
+.shut-blk { animation: shut-out 150ms var(--ease) both; transform-origin: 50% 40%; }
+@keyframes shut-out { to { transform: scale(0.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .frame.opening, .frame.from-bottom.opening, .frame.shutting, .enter > *, .enter .list > li,
+  .leaving, .grow, .shut-blk { animation: none; }
+}

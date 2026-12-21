@@ -10,6 +10,8 @@ panel's `.frame` mirrors) and `:root` in [`desktop.html`](../desktop.html) (the 
 windows, where the widgets float). This document explains what each token means, when to
 reach for it, and the rules that keep the UI consistent.
 
+As of the React pilot the panel itself is a Vite + React (shadcn/ui) app in `../panel-app` — its tokens live in `panel-app/src/theme.css` (triplets + the same aliases) and its structure classes in `panel-app/src/layout.css` ported from the sheet below; this document stays the design-system source of truth.
+
 The white theme covers **every** surface: the radial hub, task list, task detail (including the
 Chat-to-edit column), Message, Learning, Doc/Note and Settings; the setup-guide steps and its
 shared primitives (`.px` surfaces, `.btn`, `.field`, `.switch`, `.cap/.chord`, `.led`); and the

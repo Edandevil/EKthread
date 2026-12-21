@@ -1,7 +1,8 @@
 # AGENTS.md
 
 Orvix (based on Roamies): a Tauri 2 desktop app (Rust shell in `showcase/tauri/src-tauri`), a Node sidecar that runs the
-agent (`showcase/tauri/sidecar`), shared browser JS in `showcase/orvix`, macOS Swift helpers built by
+agent (`showcase/tauri/sidecar`), a React (Vite + shadcn/ui) tray panel built by
+`build.sh` from `showcase/panel-app`, shared browser JS in `showcase/orvix`, macOS Swift helpers built by
 `src-tauri/build.rs`, and two Windows helpers built by `build.sh` for Windows targets: voice
 (`src-tauri/voice-win`, Rust + Parakeet; `--transcribe <wav>` and `--test-audio <wav>` test speech without a
 Windows PC, see the top of its `main.rs`) and hands (`src-tauri/hands-win`, the twin of `hands/main.swift`: same
@@ -20,6 +21,7 @@ overlay's click areas, and in debug builds `ORVIX_TEST_AUDIO=<wav>` stands in fo
 
 ```sh
 cd showcase/tauri/sidecar && npm ci     # install sidecar deps
+cd showcase/tauri/panel-app && npm ci   # install the panel's React/Vite deps (built by build.sh)
 npm test                                # sidecar tests (reply stream, storage, pointing, safety, voice model download)
 npm run build                           # bundle the sidecar into dist/
 cd .. && ./build.sh dev                 # web files + sidecar + debug `cargo build`

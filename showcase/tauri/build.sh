@@ -6,7 +6,14 @@ set -euo pipefail
 cd "$(dirname "$0")"
 rm -rf dist && mkdir -p dist
 cp ../desktop.html dist/
-cp -R ../orvix ../onboarding ../panel dist/
+cp -R ../orvix ../onboarding dist/
+# The tray panel is a small React app (Vite + shadcn), built straight into dist/panel/.
+if [ ! -d ../panel-app/node_modules ]; then
+  echo "panel-app isn't installed: run 'cd showcase/panel-app && npm ci' first." >&2
+  exit 1
+fi
+(cd ../panel-app && npm run build --silent)
+cp ../panel/whatsnew.json ../panel/orvix-logo.png dist/panel/
 ../tauri/sidecar/bundle.sh
 # Ship a Node.js runtime with the app, for the target being built (--target <triple>, else this machine).
 TARGET=""; prev=""; for a in "$@"; do [ "$prev" = "--target" ] && TARGET="$a"; prev="$a"; done

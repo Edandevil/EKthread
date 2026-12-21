@@ -35,7 +35,7 @@ assert.equal(setLiveVoice(lv, 'Nobody', GEMINI_VOICES), false);
 assert.equal(lv.liveVoice, 'Puck');
 
 // Wiring (sidekick.mjs runs at import, so it is read as text): defaults, menu pick that saves, panel state, panel row.
-const side = src('../sidekick.mjs'), panel = src('../../../panel/panel.js');
+const side = src('../sidekick.mjs'), panel = src('../../../panel-app/src/pages/pages.jsx');
 assert.match(side, /voiceMode: DEFAULT_VOICE_MODE/);
 assert.match(side, /liveVoice: null/);
 assert.match(side, /liveModel: DEFAULT_LIVE_MODEL/);
@@ -46,8 +46,8 @@ assert.match(sw, /setVoiceMode\(config, mode\)/);
 assert.match(sw, /saveConfig\(\)/);
 assert.match(sw, /menu\(\)/);
 assert.match(side, /voiceMode: voiceModeOf\(config\)/, 'panelState reports the active mode');
-assert.match(panel, /picks\('Voice mode', \[\['classic', 'Classic'\], \['live', 'Live'\]\], state\.voiceMode/);
-assert.match(panel, /act\(`voicemode_\$\{x\}`\)/);
+assert.match(panel, /<Picks label=.Voice mode. list=\{\[\['classic', 'Classic'\], \['live', 'Live'\]\]/);
+assert.match(panel, /S\.act\(`voicemode_\$\{x\}`\)/);
 // Setup's "Give me a brain" step asks Classic or Live first: the pick goes through switchVoiceMode, obState reports it,
 // Live opens the Gemini key field (and Continue needs that key), and Classic's sign-in row has a Gemini card.
 const guide = src('../../../onboarding/onboarding.js'), page = src('../../../onboarding/index.html');

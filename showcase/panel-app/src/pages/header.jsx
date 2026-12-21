@@ -7,6 +7,10 @@ import * as S from '@/lib/store.js';
 import { Orvix } from '@/Orvix.jsx';
 import { Ico, WINSVG } from '@/lib/icons.jsx';
 
+// The pointerdown that decided the two-step quit just happened (the re-render that follows swaps
+// the button under the mouse, so a node-local flag would die with it — a module timestamp lives).
+let quitDown = 0;
+
 const FRESH = 6000;
 
 // One button for updates, updated in place: Check for updates, then Update to x (it downloads,
@@ -114,15 +118,21 @@ export function Header({ s, tab }) {
                   aria-pressed={String(!!u.full)} aria-label={u.full ? 'Return to compact size' : 'View in full size'}
                   title={u.full ? 'Return to compact size' : 'View in full size'}
                   onClick={() => { u.full = !u.full; S.refresh(); }}><Ico m={u.full ? WINSVG.restore : WINSVG.max} /></Button>
-                {/* The ✕ asks first: pressed, it becomes a red Quit pill for 4 s; pressed again it quits. */}
+                {/* The ✕ asks first — decided on pointerdown, because the disarm re-render would otherwise
+                    swap the pill under the mouse and the second click would never land: pressed once, the ✕
+                    becomes a red Quit pill for 4 s (Esc or an outside click cancels); pressed again, it quits.
+                    The click that follows each pointerdown is swallowed by the __pd flag (keyboard Enter
+                    reaches the click alone). */}
                 {u.arm === 'win-quit' ? (
                   <Button variant="destructive" size="sm" className="winbtn-armed" data-k="win-quit"
                     aria-pressed="true" aria-label="Confirm: quit Orvix" title="Press again to quit"
-                    onClick={() => { S.disarm(); S.act('quit'); }}>Quit</Button>
+                    onPointerDown={(e) => { quitDown = Date.now(); S.disarm(); S.act('quit'); }}
+                    onClick={() => { if (Date.now() - quitDown < 600) return; S.act('quit'); }}>Quit</Button>
                 ) : (
                   <Button variant="ghost" size="iconSm" className="winbtn winbtn-close" data-k="win-close"
                     aria-label="Quit Orvix" title="Quit"
-                    onClick={() => S.arm('win-quit')}><Ico m={WINSVG.close} /></Button>
+                    onPointerDown={(e) => { quitDown = Date.now(); if (u.arm === 'win-quit') { S.disarm(); S.act('quit'); } else { S.disarm(); S.arm('win-quit'); } }}
+                    onClick={() => { if (Date.now() - quitDown < 600) return; S.arm('win-quit'); }}><Ico m={WINSVG.close} /></Button>
                 )}
               </div>
             ) : null}

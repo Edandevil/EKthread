@@ -49,8 +49,10 @@ function keys() {
     next?.click();
     if (next) next.focus();
   };
-  const disarmOnBlur = () => {
-    // A click anywhere else puts an armed Confirm back.
+  const disarmOnBlur = (e) => {
+    // A click anywhere else puts an armed Confirm back — except the ✕ itself, which runs its
+    // own two-step quit on pointerdown (the disarm's re-render would swap it under the mouse).
+    if (e.target.closest?.('[data-k="win-quit"], [data-k="win-close"]')) return;
     S.disarm(); S.disarmQuit();
   };
   return [

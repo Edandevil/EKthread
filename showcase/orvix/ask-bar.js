@@ -1,12 +1,12 @@
 // Type to ask: a slim text field beside the cursor, opened by a tap of the typing shortcut, the Ask button, the tray
-// or `jarvis --ask`. It rides with the cursor like the listening pill does (voice/wave.swift), so it's always where
+// or `orvix --ask`. It rides with the cursor like the listening pill does (voice/wave.swift), so it's always where
 // you're looking and never in the way, and it's a real textarea: caret, selection, paste and IME just work.
 // The research card's look (agent-panel.js): the stepped pixel frame, dark glass, Martian Mono.
 // Click away and it closes; anything typed comes back, selected, the next time it opens (Esc or sending drops it).
-// The overlay is click-through, so the host asks Jarvis.askBarHit(x, y) whether the cursor is over it.
-// API: Jarvis.askBar.open({ placeholder, value, label, cursor, onKey, onPress, onLeft }) .ptr(x, y) .focus() .close() .value .isOpen
+// The overlay is click-through, so the host asks Orvix.askBarHit(x, y) whether the cursor is over it.
+// API: Orvix.askBar.open({ placeholder, value, label, cursor, onKey, onPress, onLeft }) .ptr(x, y) .focus() .close() .value .isOpen
 (() => {
-  const R = window.Jarvis;
+  const R = window.Orvix;
   // Clear of the arrow: right of it and just below its tip, or left of it and above near the screen's edges.
   const AHEAD = 18, BELOW = 8, BEHIND = 8;
   // Where its top-left goes for a cursor [x, y], its size [w, h] and the room it may use { l, t, r, b }.
@@ -21,28 +21,29 @@
 
   const LINE = 18, LINES = 5;
   const css = `
-.ab { --ink: #f1f6fb; --ink-2: #b4c5d6; --ink-3: #7d93a8; --accent: #5ef2d6; --line-hi: rgba(255, 255, 255, 0.18); --line-hot: rgba(94, 242, 214, 0.56);
+/* The ask bar: a shadcn Input pill on :root tokens (desktop.html) — white paper, hot border, purple caret. */
+.ab {
   position: fixed; left: 0; top: 0; z-index: 6; width: 340px; max-width: calc(100vw - 16px); box-sizing: border-box;
   border-radius: 14px; border: 1px solid var(--line-hot);
-  background: rgba(13, 20, 31, 0.86); color: var(--ink);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.46), 0 0 18px rgba(94, 242, 214, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background: var(--panel); color: var(--ink);
+  box-shadow: var(--shadow-pop), inset 0 1px 0 hsl(var(--edge-hi) / 0.85);
   backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
   cursor: text; will-change: transform;
-  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .16s cubic-bezier(.22, 1, .36, 1), visibility 0s .16s; }
-.ab.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .16s cubic-bezier(.22, 1, .36, 1); }
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .16s var(--ease), visibility 0s .16s; }
+.ab.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .16s var(--ease); }
 .ab-in { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; color: var(--ink); }
-.ab-mark { flex: none; width: 7px; height: 7px; border-radius: 999px; margin-top: 6px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.ab-mark { flex: none; width: 7px; height: 7px; border-radius: 999px; margin-top: 6px; background: hsl(var(--live)); box-shadow: 0 0 8px hsl(var(--live) / 0.55); }
 .ab-in .ab-text { display: block; flex: 1; min-width: 0; height: 18px; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0;
   resize: none; overflow-x: hidden; overflow-y: hidden; overflow-wrap: anywhere; overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: var(--line-hi) transparent; appearance: none; -webkit-appearance: none;
-  background-color: transparent; color: var(--ink); caret-color: var(--accent);
-  font: 500 13.5px/18px "Martian Mono", "Jarvis Arabic", ui-monospace, Menlo, monospace; cursor: text; }
+  background-color: transparent; color: var(--ink); caret-color: hsl(var(--primary));
+  font: 500 13.5px/18px var(--mono); cursor: text; }
 /* Focus shows as the caret. The see-through outline is the ring forced-colours modes draw instead. */
 .ab-in .ab-text:focus-visible { outline: 2px solid transparent; outline-offset: 0; }
 .ab-in .ab-text::placeholder { color: var(--ink-3); opacity: 1; }
 /* 12.5px, as in the capsule: at 13.5px the dots under a final ي fall outside the 18px line and are cut off. */
-.ab-in .ab-text:dir(rtl) { font-size: 12.5px; font-family: "Jarvis Arabic RTL", "Martian Mono", "Jarvis Arabic", ui-monospace, Menlo, monospace; }
-.ab-in .ab-text::selection { background: rgba(94, 242, 214, 0.25); color: #f1f6fb; }
+.ab-in .ab-text:dir(rtl) { font-size: 12.5px; font-family: "Orvix Arabic RTL", var(--mono); }
+.ab-in .ab-text::selection { background: var(--accent-line); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .ab, .ab.on { transition: none; } }
 @media (forced-colors: active) { .ab { border: 2px solid CanvasText; } .ab-mark { background: CanvasText; box-shadow: none; } }
 `;

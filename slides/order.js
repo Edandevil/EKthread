@@ -8,7 +8,7 @@ window.SLIDE_ORDER = [
   "who-this-guy-microsoft",
   "youtube-channel-90-4k",
   "youtube-system-design-all",
-  "demo-meet-jarvis",
+  "demo-meet-orvix",
   "three-levels",
   "tts-reads-live-hears",
   "two-architectures",
@@ -17,11 +17,11 @@ window.SLIDE_ORDER = [
   "two-jobs-at-once",
   "feels-alive",
   "sdk-vs-adk",
-  "jarvis-one-switch",
+  "orvix-one-switch",
   "brain-and-hands",
   "qr-second-brain-playlist",
-  "demo-jarvis-acts",
+  "demo-orvix-acts",
   "recap-three-parts",
-  "repo-qr-jarvis",
+  "repo-qr-orvix",
   "free-cloud-credits"
 ];

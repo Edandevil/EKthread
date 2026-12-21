@@ -1,61 +1,61 @@
 // The research card: when an answer comes from the web (a search or a fetched page) or turns into a list, it
-// streams into this card instead of Jarvis's speech bubble, as a one-line answer, points and the sites
+// streams into this card instead of Orvix's speech bubble, as a one-line answer, points and the sites
 // it used, with full markdown (markdown.js). It opens where the drawn cards go (the next free spot from the left,
-// beside the window) and stays put while Jarvis keeps following the cursor. Drag it by its top bar.
+// beside the window) and stays put while Orvix keeps following the cursor. Drag it by its top bar.
 // Real type in the setup guide's look (pixel frame, Martian Mono), scrollable, closable, links open in the browser.
-// The overlay is click-through, so the host asks Jarvis.panelHit(x, y) whether the cursor is over it.
-// API: Jarvis.panel.open({ status, near }) .status(text) .append(text) .end() .fail(text) .close() .isOpen .onLink
+// The overlay is click-through, so the host asks Orvix.panelHit(x, y) whether the cursor is over it.
+// API: Orvix.panel.open({ status, near }) .status(text) .append(text) .end() .fail(text) .close() .isOpen .onLink
 (() => {
-  const R = window.Jarvis;
+  const R = window.Orvix;
   const css = `
-.rp { --bg: #080d14; --panel: rgba(13, 20, 31, 0.88); --ink: #f1f6fb; --ink-2: #b4c5d6; --ink-3: #7d93a8; --accent: #5ef2d6;
-  --line: rgba(255, 255, 255, 0.10); --line-hi: rgba(255, 255, 255, 0.18); --line-hot: rgba(94, 242, 214, 0.45); --ease: cubic-bezier(.22, 1, .36, 1);
+/* The research card: a shadcn Card on :root tokens (desktop.html) — white paper, purple hot border, floating shadow. */
+.rp {
   position: fixed; z-index: 5; width: 392px; display: flex; flex-direction: column;
   border-radius: 16px; border: 1px solid var(--line-hot);
   background: var(--panel); box-sizing: border-box;
-  font: 400 13px/1.6 "Segoe UI Variable", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Jarvis Arabic", sans-serif; color: var(--ink);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, .50), 0 0 22px rgba(94, 242, 214, .12), inset 0 1px 0 rgba(255, 255, 255, .14);
+  font: 400 13px/1.6 var(--sans); color: var(--ink);
+  box-shadow: var(--shadow-frame), inset 0 1px 0 hsl(var(--edge-hi) / 0.85);
   backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
   opacity: 0; transform: translateX(-8px) scale(.98); transform-origin: top left;
   transition: opacity .18s var(--ease), transform .18s var(--ease); pointer-events: auto; cursor: default; overflow: hidden; }
 .rp.on { opacity: 1; transform: none; }
 .rp-in { color: var(--ink); display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.rp-head { display: flex; align-items: center; gap: 9px; padding: 10px 10px 9px 14px; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); cursor: grab; touch-action: none; user-select: none; }
+.rp-head { display: flex; align-items: center; gap: 9px; padding: 10px 10px 9px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); cursor: grab; touch-action: none; user-select: none; }
 .rp.drag .rp-head { cursor: grabbing; }
 .rp.drag { transition: none; }
-.rp-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 8px var(--accent); flex: none; }
+.rp-dot { width: 7px; height: 7px; border-radius: 999px; background: hsl(var(--live)); box-shadow: 0 0 8px hsl(var(--live) / 0.55); flex: none; }
 .rp.busy .rp-dot { animation: rp-blink 1.1s ease-in-out infinite; }
 .rp-status { flex: 1; font-size: 11px; font-weight: 600; line-height: 1.3; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rp-x { all: unset; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-3); cursor: pointer; flex: none; transition: color .14s var(--ease), background-color .14s var(--ease); }
-.rp-x:hover { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
-.rp-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rp-x:hover { color: var(--ink); background: var(--hover); }
+.rp-x:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: -2px; }
 .rp-body { overflow-y: auto; overflow-x: hidden; overflow-wrap: anywhere; min-width: 0; padding: 14px 16px 16px; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-hi) transparent; }
 .rp-body > :first-child { margin-top: 0; }
 .rp-body p { margin: 0 0 8px; }
 .rp-body p.lead { font-weight: 600; font-size: 14px; line-height: 1.5; color: var(--ink); margin-bottom: 10px; }
-.rp-body h4 { margin: 12px 0 6px; font: 700 11px/1.3 "Martian Mono", "Jarvis Arabic", ui-monospace, monospace; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.rp-body h4 { margin: 12px 0 6px; font: 700 11px/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: hsl(var(--accent-foreground)); }
 .rp-body ul, .rp-body ol { margin: 0 0 8px; padding: 0; list-style: none; }
 .rp-body li { position: relative; padding-left: 16px; margin: 0 0 6px; color: var(--ink-2); }
-.rp-body ul > li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 999px; background: var(--accent); }
+.rp-body ul > li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 999px; background: hsl(var(--accent-foreground)); }
 .rp-body ol { counter-reset: n; }
 .rp-body ol > li { counter-increment: n; padding-left: 22px; }
-.rp-body ol > li::before { content: counter(n) "."; position: absolute; left: 0; color: var(--accent); font-family: "Martian Mono", "Jarvis Arabic", ui-monospace, monospace; font-size: 11.5px; }
+.rp-body ol > li::before { content: counter(n) "."; position: absolute; left: 0; color: hsl(var(--accent-foreground)); font-family: var(--mono); font-size: 11.5px; }
 .rp-body b { color: var(--ink); font-weight: 600; }
 .rp-body em { font-style: italic; color: var(--ink); }
 .rp-body s { color: var(--ink-3); }
-.rp-body code { font: 500 12px/1.45 "Martian Mono", "Jarvis Arabic", ui-monospace, Menlo, monospace; color: var(--accent); background: rgba(94, 242, 214, 0.08); padding: 1px 5px; border-radius: 5px; }
+.rp-body code { font: 500 12px/1.45 var(--mono); color: hsl(var(--accent-foreground)); background: var(--accent-soft); padding: 1px 5px; border-radius: 5px; }
 /* Arabic and Hebrew paragraphs (dir=auto): the Arabic font first, for its own word spacing; code stays monospace. */
-.rp-body :dir(rtl) { font-family: "Jarvis Arabic RTL", "Martian Mono", "Jarvis Arabic", ui-monospace, Menlo, monospace; }
-.rp-body pre, .rp-body code, .rp-body :dir(rtl) pre, .rp-body :dir(rtl) code { font-family: "Martian Mono", "Jarvis Arabic", ui-monospace, Menlo, monospace; }
-.rp-body a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; cursor: pointer; }
-.rp-body a:hover { color: #94fceb; }
-.rp-body a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
+.rp-body :dir(rtl) { font-family: "Orvix Arabic RTL", var(--mono); }
+.rp-body pre, .rp-body code, .rp-body :dir(rtl) pre, .rp-body :dir(rtl) code { font-family: var(--mono); }
+.rp-body a { color: hsl(var(--accent-foreground)); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; cursor: pointer; }
+.rp-body a:hover { color: var(--accent-hi); }
+.rp-body a:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 1px; border-radius: 4px; }
 .rp-body li > ul, .rp-body li > ol { margin: 6px 0 0; }
-.rp-body blockquote { margin: 0 0 8px; padding: 2px 0 2px 12px; border-left: 2px solid var(--accent); color: var(--ink-2); }
+.rp-body blockquote { margin: 0 0 8px; padding: 2px 0 2px 12px; border-left: 2px solid hsl(var(--accent-foreground)); color: var(--ink-2); }
 .rp-body blockquote p { margin: 0 0 4px; }
-.rp-body pre { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: rgba(6, 10, 16, 0.72); border: 1px solid var(--line); overflow-x: auto;
-  font: 400 11.5px/1.55 "Martian Mono", "Jarvis Arabic", ui-monospace, monospace; color: var(--ink-2); white-space: pre; }
+.rp-body pre { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); overflow-x: auto;
+  font: 400 11.5px/1.55 var(--mono); color: var(--ink-2); white-space: pre; }
 .rp-body pre code { color: inherit; background: none; padding: 0; border-radius: 0; }
 .rp-body hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
 .rp-table { overflow-x: auto; margin: 0 0 10px; }
@@ -63,7 +63,7 @@
 .rp-body th, .rp-body td { text-align: left; padding: 6px 9px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink-2); }
 .rp-body th { color: var(--ink); font-weight: 600; border-bottom-color: var(--line-hi); }
 .rp-src { margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.5; color: var(--ink-3); }
-.rp-caret { display: inline-block; width: 7px; height: 1.05em; border-radius: 2px; vertical-align: -0.15em; background: var(--accent); margin-left: 2px; animation: rp-blink .9s ease-in-out infinite; }
+.rp-caret { display: inline-block; width: 7px; height: 1.05em; border-radius: 2px; vertical-align: -0.15em; background: hsl(var(--live)); margin-left: 2px; animation: rp-blink .9s ease-in-out infinite; }
 @keyframes rp-blink { 0%, 100% { opacity: 1; } 50% { opacity: .28; } }
 @media (prefers-reduced-motion: reduce) { .rp { transform: none; transition: opacity .1s linear; } .rp.busy .rp-dot, .rp-caret { animation: none; } }
 `;

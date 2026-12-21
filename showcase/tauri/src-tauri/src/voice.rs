@@ -11,18 +11,19 @@ static SUMMON_ID: AtomicU32 = AtomicU32::new(0);
 /// Id of the registered "ask about an area" hotkey.
 static SNAP_ID: AtomicU32 = AtomicU32::new(0);
 static LIST_ID: AtomicU32 = AtomicU32::new(0);
-/// Id of the Esc hotkey, held only while Jarvis is on screen (0 when it isn't).
+static WRITE_ID: AtomicU32 = AtomicU32::new(0);
+/// Id of the Esc hotkey, held only while Orvix is on screen (0 when it isn't).
 static ESC_ID: AtomicU32 = AtomicU32::new(0);
 
 thread_local! {
     // The hotkey manager must live on the main thread; it also owns the current show/hide hotkey.
-    static HOTKEYS: RefCell<Option<(global_hotkey::GlobalHotKeyManager, [Option<global_hotkey::hotkey::HotKey>; 3])>> = const { RefCell::new(None) };
-    // The overlays that have Jarvis (or its card, or its ask field) on screen right now.
+    static HOTKEYS: RefCell<Option<(global_hotkey::GlobalHotKeyManager, [Option<global_hotkey::hotkey::HotKey>; 4])>> = const { RefCell::new(None) };
+    // The overlays that have Orvix (or its card, or its ask field) on screen right now.
     static ESC_UP: RefCell<std::collections::HashSet<String>> = RefCell::new(std::collections::HashSet::new());
 }
 
 pub(crate) fn voice_binary() -> Option<PathBuf> {
-    helper_binary("jarvis-voice")
+    helper_binary("orvix-voice")
 }
 
 pub(crate) fn start_voice(app: &AppHandle) {
@@ -44,9 +45,9 @@ pub(crate) fn start_voice(app: &AppHandle) {
     if let Some(dir) = app.state::<VoiceModel>().0.lock().unwrap().clone() {
         cmd.arg("--model").arg(dir);
     }
-    // Debug builds: JARVIS_TEST_AUDIO=<wav> stands in for the microphone, to test talking with no mic (CI, Docker).
+    // Debug builds: ORVIX_TEST_AUDIO=<wav> stands in for the microphone, to test talking with no mic (CI, Docker).
     #[cfg(debug_assertions)]
-    if let Some(wav) = std::env::var_os("JARVIS_TEST_AUDIO") {
+    if let Some(wav) = std::env::var_os("ORVIX_TEST_AUDIO") {
         cmd.arg("--test-audio").arg(wav);
     }
     let mut child = match hide_console(&mut cmd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(log_stdio("sidekick-voice.log")).spawn() {
@@ -125,7 +126,7 @@ fn cancel_voice(app: &AppHandle) {
 pub(crate) fn init_hotkeys(app: &AppHandle) {
     use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
     match GlobalHotKeyManager::new() {
-        Ok(m) => HOTKEYS.with(|h| *h.borrow_mut() = Some((m, [None, None, None]))),
+        Ok(m) => HOTKEYS.with(|h| *h.borrow_mut() = Some((m, [None, None, None, None]))),
         Err(e) => return eprintln!("hotkeys unavailable: {e}"),
     }
     let app = app.clone();
@@ -136,6 +137,7 @@ pub(crate) fn init_hotkeys(app: &AppHandle) {
         let summon = e.id() == SUMMON_ID.load(Ordering::Relaxed);
         let snap = e.id() == SNAP_ID.load(Ordering::Relaxed);
         let list = e.id() == LIST_ID.load(Ordering::Relaxed);
+        let write = e.id() == WRITE_ID.load(Ordering::Relaxed);
         let esc = e.id() != 0 && e.id() == ESC_ID.load(Ordering::Relaxed);
         if esc {
             // The panel has the keyboard: Esc closes it, as it would without this hotkey.
@@ -150,7 +152,7 @@ pub(crate) fn init_hotkeys(app: &AppHandle) {
             });
             return;
         }
-        if !summon && !snap && !list {
+        if !summon && !snap && !list && !write {
             return;
         }
         let app2 = app.clone();
@@ -161,6 +163,8 @@ pub(crate) fn init_hotkeys(app: &AppHandle) {
                 to_overlays(&app2, &json!({ "kind": "summon" }));
             } else if list {
                 to_sidecar(&app2, &json!({ "type": "show_list" }));
+            } else if write {
+                to_sidecar(&app2, &json!({ "type": "write_tap" }));
             } else {
                 to_sidecar(&app2, &json!({ "type": "snap" }));
             }
@@ -168,12 +172,24 @@ pub(crate) fn init_hotkeys(app: &AppHandle) {
     }));
 }
 
-/// Swaps one global shortcut (0 = show/hide, 1 = ask about an area, 2 = show the list). On failure (bad format, or
-/// another app owns it) the old one stays.
+/// Unregisters a global shortcut slot (`0..=3`) when switched off or replaced with a modifier tap.
+pub(crate) fn clear_hotkey(slot: usize) {
+    let id_slot = [&SUMMON_ID, &SNAP_ID, &LIST_ID, &WRITE_ID][slot];
+    HOTKEYS.with(|h| {
+        let mut h = h.borrow_mut();
+        let Some((manager, keys)) = h.as_mut() else { return };
+        if let Some(old) = keys[slot].take() {
+            let _ = manager.unregister(old);
+        }
+        id_slot.store(0, Ordering::Relaxed);
+    });
+}
+
+/// Swaps one global shortcut (0 = show/hide, 1 = ask about an area, 2 = show the list, 3 = type to ask).
 pub(crate) fn set_hotkey(slot: usize, accel: &str) -> Result<(), String> {
     use global_hotkey::hotkey::HotKey;
     let new: HotKey = accel.parse().map_err(|e| format!("{e}"))?;
-    let id_slot = [&SUMMON_ID, &SNAP_ID, &LIST_ID][slot];
+    let id_slot = [&SUMMON_ID, &SNAP_ID, &LIST_ID, &WRITE_ID][slot];
     HOTKEYS.with(|h| {
         let mut h = h.borrow_mut();
         let Some((manager, keys)) = h.as_mut() else { return Err("hotkeys unavailable".to_string()) };
@@ -182,7 +198,7 @@ pub(crate) fn set_hotkey(slot: usize, accel: &str) -> Result<(), String> {
             return Ok(());
         }
         if keys.iter().enumerate().any(|(i, k)| i != slot && k.map(|c| c.id()) == Some(new.id())) {
-            return Err("already used by the other Jarvis shortcut".to_string());
+            return Err("already used by the other Orvix shortcut".to_string());
         }
         if let Some(old) = current {
             let _ = manager.unregister(old);
@@ -203,9 +219,9 @@ pub(crate) fn set_hotkey(slot: usize, accel: &str) -> Result<(), String> {
     })
 }
 
-/// Esc stops Jarvis's answer, or sends it away when it's idle (overlay host.js decides which). Global, so it
-/// works without clicking Jarvis first; that means other apps don't get Esc meanwhile, so it's held only
-/// while some overlay has Jarvis on screen. Must run on the main thread.
+/// Esc stops Orvix's answer, or sends it away when it's idle (overlay host.js decides which). Global, so it
+/// works without clicking Orvix first; that means other apps don't get Esc meanwhile, so it's held only
+/// while some overlay has Orvix on screen. Must run on the main thread.
 pub(crate) fn set_esc(app: &AppHandle, label: &str, on: bool) {
     use global_hotkey::hotkey::{Code, HotKey};
     let any = ESC_UP.with(|up| {
@@ -282,7 +298,7 @@ fn handle_voice(app: &AppHandle, msg: Value) {
         to_sidekick_buddy(app, &msg);
         return;
     }
-    // A click in another app while a drawing is up (see watch_clicks); not one on Jarvis' own cards.
+    // A click in another app while a drawing is up (see watch_clicks); not one on Orvix' own cards.
     if msg.get("type").and_then(Value::as_str) == Some("click") {
         if !crate::OVERLAY_HOT.load(Ordering::Relaxed) {
             to_sidecar(app, &json!({ "type": "user_click", "x": msg.get("x"), "y": msg.get("y"), "role": msg.get("role"), "app": msg.get("app"), "acts": msg.get("acts") }));

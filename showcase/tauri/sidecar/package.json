@@ -1,6 +1,6 @@
 {
-  "name": "jarvis-sidekick",
-  "description": "The Jarvis agent: a Node sidecar for the Jarvis desktop app (based on Roamies)",
+  "name": "orvix-sidekick",
+  "description": "The Orvix agent: a Node sidecar for the Orvix desktop app (based on Roamies)",
   "private": true,
   "license": "AGPL-3.0-only",
   "repository": {

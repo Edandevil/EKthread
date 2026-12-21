@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/art/jarvis-orb.gif" width="180" alt="JARVIS, a glowing orb of light that ripples as it speaks">
+<img src="docs/art/orvix-orb.gif" width="180" alt="ORVIX, a glowing orb of light that ripples as it speaks">
 
-<h1>Jarvis</h1>
+<h1>Orvix</h1>
 
-<p><strong>Talk to your computer like Jarvis.</strong></p>
+<p><strong>Talk to your computer like Orvix.</strong></p>
 
 <p>It sees your screen, points, draws, clicks and calls tools, all grounded in your second brain.</p>
 
@@ -53,12 +53,12 @@ cd jarvis/showcase/tauri
 # how-it-works.md
 
 1. Hold ⌃ + ⌥ and talk
-2. Jarvis reads your notes
+2. Orvix reads your notes
 3. It answers out loud
 4. It points, draws or clicks
 ```
 
-<p align="center"><img src="docs/art/jarvis-shows-you-how.gif" width="49%" alt="Jarvis rings the button to click"> <img src="docs/art/jarvis-explains.gif" width="49%" alt="Jarvis sketches an answer on screen"></p>
+<p align="center"><img src="docs/art/orvix-shows-you-how.gif" width="49%" alt="Orvix rings the button to click"> <img src="docs/art/orvix-explains.gif" width="49%" alt="Orvix sketches an answer on screen"></p>
 
 ## Second brain
 
@@ -129,7 +129,7 @@ Risky things start off. Defaults:
 
 ## Settings
 
-- Starters to copy into `~/Jarvis/Data/settings.json` (keys stay in the keychain): [Classic](docs/settings.classic.example.json), [Live](docs/settings.live.example.json)
+- Starters to copy into `~/Orvix/Data/settings.json` (keys stay in the keychain): [Classic](docs/settings.classic.example.json), [Live](docs/settings.live.example.json)
 
 ---
 

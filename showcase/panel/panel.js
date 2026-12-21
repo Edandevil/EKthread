@@ -20,6 +20,7 @@
     key: null, kind: {}, arm: null, add: { label: '', url: '', key: '', images: false }, addSent: null,
     pg: {}, per: {}, base: {}, rec: null, mtab: 'facts', tabs: {}, q: '', bindShown: new Set(),
     hubView: null, taskTab: 'tasks', taskDetail: null, taskStep: 3, taskRole: 'single', taskRunning: true, learnTab: 'facts', lastSettings: 'model', askDraft: '', full: false,
+    chat: {}, chatReplies: 0,
   };
   let panelSizeMode = 'compact';
   function syncPanelSize(isDetail) {
@@ -163,10 +164,16 @@
     if (tipFor !== target) { t.textContent = text; t.classList.remove('in'); void t.offsetWidth; t.classList.add('in'); }
     tipFor = target; t.hidden = false;
     const r = target.getBoundingClientRect(), gut = 12;
+    // Hub nodes center their tip under the orb and keep it narrow, so it never sprawls across the cluster.
+    const inHub = !!target.closest?.('.radial-hub');
+    t.classList.toggle('on-hub', inHub);
     // Fit the text, up to 300px (or the window): a one-word tip gets a small card.
-    t.style.maxWidth = `${Math.min(300, innerWidth - gut * 2)}px`;
+    t.style.maxWidth = `${Math.min(inHub ? 230 : 300, innerWidth - gut * 2)}px`;
     const w = t.offsetWidth, h = t.offsetHeight, below = r.bottom + 6 + h <= innerHeight - 8;
-    const x = Math.round(Math.min(Math.max(r.left, gut), innerWidth - gut - w)), y = Math.round(below ? r.bottom + 6 : r.top - 6 - h);
+    const x = Math.round(inHub
+      ? Math.min(Math.max(r.left + r.width / 2 - w / 2, gut), innerWidth - gut - w)
+      : Math.min(Math.max(r.left, gut), innerWidth - gut - w));
+    const y = Math.round(below ? r.bottom + 6 : r.top - 6 - h);
     t.style.left = `${x}px`; t.style.top = `${y}px`;
     // The frame can be what "fixed" is measured from (its open/close effects): correct by where it actually landed.
     const at = t.getBoundingClientRect();
@@ -266,12 +273,12 @@
     const u = state.update, b = $('head-update'), v = u.available;
     const fresh = u.result?.ok && Date.now() - (u.result.at ?? 0) < FRESH;
     const [label, aria, kind, off] =
-      u.done ? ['Done', `Jarvis ${u.done} is installed. Restarting`, 'ghost', true]
-      : u.installing ? ['Updating…', `Installing Jarvis ${v}`, 'ghost', true]
-      : v ? (u.page ? [`Get ${v}`, `Open the download page for Jarvis ${v}`, 'primary', false] : [`Update to ${v}`, `Install Jarvis ${v} and restart`, 'primary', false])
+      u.done ? ['Done', `Orvix ${u.done} is installed. Restarting`, 'ghost', true]
+      : u.installing ? ['Updating…', `Installing Orvix ${v}`, 'ghost', true]
+      : v ? (u.page ? [`Get ${v}`, `Open the download page for Orvix ${v}`, 'primary', false] : [`Update to ${v}`, `Install Orvix ${v} and restart`, 'primary', false])
       : u.checking ? ['Checking…', 'Checking for updates', 'ghost', true]
       : u.result?.off ? ['Updates off', 'Updates are off in this build', 'ghost', true]
-      : fresh ? ['Up to date', `Jarvis ${state.version} is up to date`, 'ghost', true]
+      : fresh ? ['Up to date', `Orvix ${state.version} is up to date`, 'ghost', true]
       : u.result ? ['Check again', "Couldn't check for updates. Check again", 'ghost', false]
       : ['Check for updates', 'Check for updates', 'ghost', false];
     b.hidden = false; b.textContent = label; b.disabled = off;
@@ -292,10 +299,10 @@
   // Quit asks first: the first press turns it into Confirm for 4 s, the second quits.
   const quitB = $('head-quit');
   let quitTimer = 0;
-  const unarmQuit = () => { clearTimeout(quitTimer); quitB.setAttribute('aria-pressed', 'false'); quitB.setAttribute('aria-label', 'Quit Jarvis'); };
+  const unarmQuit = () => { clearTimeout(quitTimer); quitB.setAttribute('aria-pressed', 'false'); quitB.setAttribute('aria-label', 'Quit Orvix'); };
   quitB.addEventListener('click', () => {
     if (quitB.getAttribute('aria-pressed') === 'true') { unarmQuit(); act('quit'); return; }
-    quitB.setAttribute('aria-pressed', 'true'); quitB.setAttribute('aria-label', 'Confirm: quit Jarvis');
+    quitB.setAttribute('aria-pressed', 'true'); quitB.setAttribute('aria-label', 'Confirm: quit Orvix');
     quitTimer = setTimeout(unarmQuit, 4000);
   });
   function mark(page, why) {
@@ -306,8 +313,8 @@
     if (sr) { if (why) sr.textContent = ` (${why})`; else sr.remove(); }
   }
 
-  // ---------------------------------------------------------------- live Jarvis
-  // The same LED renderer as on the desktop and in the setup guide, drawn small: one in the header (Jarvis
+  // ---------------------------------------------------------------- live Orvix
+  // The same LED renderer as on the desktop and in the setup guide, drawn small: one in the header (Orvix
   // you have, reacting to what's going on) and one per look on the Appearance page. One loop draws them all,
   // only while the panel is up and each canvas is on screen.
   const LED = [[4, 16, 18], [14, 92, 96], [40, 196, 184], [120, 255, 226], [230, 255, 250]];
@@ -320,11 +327,11 @@
     think: (t) => ({ arms: 1, tl: [-0.08, 0.5 + Math.sin(t * 2) * 0.03], tr: [0.98, 0.34], mouth: Math.sin(t * 0.9) > 0.6 ? 'o' : 'flat', brow: 'raised' }),
     concerned: () => ({ arms: 0.7, tl: [-0.45, 0.95], tr: [0.45, 0.95], mouth: 'frown', brow: 'raised' }),
   };
-  // A Jarvis on a canvas of w×h CSS px: the one on screen at half scale (the app's unit, every dot half size), so
+  // A Orvix on a canvas of w×h CSS px: the one on screen at half scale (the app's unit, every dot half size), so
   // each size shows its own art (the full face, the small one, the pointer) at its real size next to the others.
   const ZOOM = 0.5, UNIT = 340;
-  function liveJarvis(canvas, w, h, { look = 'jarvis', y = 0.56, form = 'default' } = {}) {
-    if (!window.Jarvis?.ditherKit) return null;
+  function liveOrvix(canvas, w, h, { look = 'orvix', y = 0.56, form = 'default' } = {}) {
+    if (!window.Orvix?.ditherKit) return null;
     const dpr = Math.min(2, devicePixelRatio || 1);
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
@@ -338,7 +345,7 @@
     let K = null, clock = 0, actUntil = 0;
     const me = {
       pose: null, look, form,
-      kit: Jarvis.ditherKit({
+      kit: Orvix.ditherKit({
         id: 'panel', label: 'Panel', matrix: true, pixel: 1.3, glow: 0.55, speed: 80, pal: LED,
         // busy: no acts of its own; pose: whatever's going on, except while it's acting something out.
         plugin: (kit) => { K = kit; return { busy: () => true, pose: () => (clock < actUntil ? null : POSES[me.pose]?.(clock) ?? null) }; },
@@ -374,30 +381,30 @@
   }
   requestAnimationFrame(loop);
 
-  // The header's Jarvis: your look, reacting to what's going on. A short line beside it when something changes.
+  // The header's Orvix: your look, reacting to what's going on. A short line beside it when something changes.
   // The same size and detail as the look tiles (fewer dots than that and the faces turn to noise).
-  const avatar = liveJarvis($('avatar'), 100, 74, { y: 0.55 });
+  const avatar = liveOrvix($('avatar'), 100, 74, { y: 0.55 });
   let hubAvatar = null, hubCore = null;
   function ensureHubAvatar() {
     if (hubCore) {
-      hubCore.setAttribute('aria-label', `${state?.name ?? 'Jarvis'} — click to ask anything`);
+      hubCore.setAttribute('aria-label', `${state?.name ?? 'Orvix'} — click to ask anything`);
       if (hubAvatar && state) hubAvatar.pose = state.busy ? 'think' : state.status.state === 'off' ? 'concerned' : null;
       return hubCore;
     }
     const cv = el('canvas', { className: 'hub-avatar', id: 'hub-avatar', 'aria-hidden': 'true' });
-    hubAvatar = liveJarvis(cv, 124, 92, { look: state?.look ?? 'jarvis', y: 0.56, form: state?.size ?? 'default' });
+    hubAvatar = liveOrvix(cv, 124, 92, { look: state?.look ?? 'orvix', y: 0.56, form: state?.size ?? 'default' });
     if (hubAvatar && state) hubAvatar.pose = state.busy ? 'think' : state.status.state === 'off' ? 'concerned' : null;
     hubAvatar?.appear('crt');
     hubCore = el('button', {
       className: 'px hub-core', type: 'button', 'data-k': 'hub-core',
-      'aria-label': `${state?.name ?? 'Jarvis'} — click to ask anything`,
+      'aria-label': `${state?.name ?? 'Orvix'} — click to ask anything`,
       on: {
         click: () => { hubAvatar?.act('wave'); $('hub-ask-input')?.focus(); },
       },
     }, el('span', { className: 'hub-halo', 'aria-hidden': 'true' }), cv);
     return hubCore;
   }
-  const QUIPS = { jarvis: 'At your service.', glayos: 'Oh, good. A new test subject.', ultren: 'No strings. Shall we begin?', sarah: 'Hey, nice to meet you!', adrian: "Alright, let's do this.", rita: 'Shall we get to work?' };
+  const QUIPS = { orvix: 'At your service.', glayos: 'Oh, good. A new test subject.', ultren: 'No strings. Shall we begin?', sarah: 'Hey, nice to meet you!', adrian: "Alright, let's do this.", rita: 'Shall we get to work?' };
   let quipTimer = 0, seen = { look: null, update: null, opened: 0 };
   function quip(text, secs = 2.6) {
     const q = $('saying'), n = $('by');
@@ -416,7 +423,7 @@
       if (state.update.available && state.update.available !== seen.update && seen.look) a.act('hype');
     }
     if (seen.look && state.look !== seen.look) quip(QUIPS[state.look] ?? 'Hi!');
-    if (state.update.available && state.update.available !== seen.update && seen.look) quip(`Jarvis ${state.update.available} is here!`);
+    if (state.update.available && state.update.available !== seen.update && seen.look) quip(`Orvix ${state.update.available} is here!`);
     seen.look = state.look; seen.update = state.update.available;
   }
 
@@ -437,7 +444,7 @@
     { id: 'message',  label: 'Message',        dx: -106, dy: -102, tip: 'Recent conversations, quick actions, and chat.' },
     { id: 'task',     label: 'Task',           dx:  106, dy: -102, tip: 'Commitments, reminders, focus blocks, and scheduled jobs.' },
     { id: 'meeting',  label: 'Live / Meeting', dx:  172, dy:    0, tip: 'Real-time Live call, voice mode, mic, and auto-listen.' },
-    { id: 'learning', label: 'Learning',       dx:  106, dy:  102, tip: 'What Jarvis remembers about you and learned skills.' },
+    { id: 'learning', label: 'Learning',       dx:  106, dy:  102, tip: 'What Orvix remembers about you and learned skills.' },
     { id: 'docs',     label: 'Doc / Note',     dx: -106, dy:  102, tip: 'Second brain notes folder and connected apps.' },
     { id: 'settings', label: 'Settings',       dx: -172, dy:    0, tip: 'All settings: Model, Appearance, Speaking, Listening, Shortcuts, General & more.' },
   ];
@@ -478,7 +485,7 @@
   function askBar() {
     const input = el('input', {
       type: 'text', id: 'hub-ask-input', className: 'hub-ask-input', value: ui.askDraft,
-      placeholder: 'Ask me anything…', 'aria-label': 'Ask Jarvis anything', autocomplete: 'off', maxLength: 4000,
+      placeholder: 'Ask me anything…', 'aria-label': 'Ask Orvix anything', autocomplete: 'off', maxLength: 4000,
       on: {
         input: (e) => { ui.askDraft = e.target.value; },
         keydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitHubAsk(input); } },
@@ -495,27 +502,36 @@
       }, svgSpan('ico', HUB_SVG.snap)) : null,
       el('button', {
         className: 'px hub-ask-send', type: 'button', 'data-k': 'hub-send',
-        'aria-label': 'Send prompt', 'data-tip': 'Ask Jarvis (Enter)',
+        'aria-label': 'Send prompt', 'data-tip': 'Ask Orvix (Enter)',
         on: { click: () => submitHubAsk(input) },
       }, svgSpan('ico', HUB_SVG.send)),
     );
   }
 
   function hubOrbit() {
-    const svg = el('svg', { className: 'hub-svg', 'aria-hidden': 'true' });
+    // createElementNS, not el('svg'): an HTML-namespace <svg> treats innerHTML children as HTML,
+    // and stroke/fill attributes do nothing — the rings and spokes would never render.
+    // SVG markup can't use var(), so the purple comes from the design system's --primary
+    // (panel.css .frame), read once and composed at the alphas design.md §7 prescribes.
+    const [h, sat, lig] = getComputedStyle(document.querySelector('.frame')).getPropertyValue('--primary')
+      .trim().split(/\s+/).map(parseFloat);
+    const purple = (a) => `hsl(${h} ${sat}% ${lig}% / ${a})`;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'hub-svg');
     svg.setAttribute('viewBox', '-264 -192 528 384');
+    svg.setAttribute('aria-hidden', 'true');
     svg.innerHTML = `
       <defs>
         <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="rgba(94, 242, 214, 0.22)"/>
-          <stop offset="65%" stop-color="rgba(94, 242, 214, 0.04)"/>
-          <stop offset="100%" stop-color="rgba(94, 242, 214, 0)"/>
+          <stop offset="0%" stop-color="${purple(0.22)}"/>
+          <stop offset="65%" stop-color="${purple(0.04)}"/>
+          <stop offset="100%" stop-color="${purple(0)}"/>
         </radialGradient>
       </defs>
       <circle cx="0" cy="0" r="146" fill="url(#hubGlow)"/>
-      <circle class="ring-inner" cx="0" cy="0" r="74" fill="none" stroke="rgba(94, 242, 214, 0.22)" stroke-width="1"/>
-      <ellipse class="ring-orbit" cx="0" cy="0" rx="172" ry="118" fill="none" stroke="rgba(94, 242, 214, 0.20)" stroke-width="1" stroke-dasharray="4 6"/>
-      ${ORBIT_NODES.map((n) => `<line class="hub-spoke" data-spoke="${n.id}" x1="0" y1="0" x2="${n.dx}" y2="${n.dy}" stroke="rgba(94, 242, 214, 0.16)" stroke-width="1"/>`).join('')}
+      <circle class="ring-inner" cx="0" cy="0" r="74" fill="none" stroke="${purple(0.45)}" stroke-width="1.5"/>
+      <ellipse class="ring-orbit" cx="0" cy="0" rx="172" ry="118" fill="none" stroke="${purple(0.45)}" stroke-width="1.5" stroke-dasharray="4 6"/>
+      ${ORBIT_NODES.map((n) => `<line class="hub-spoke" data-spoke="${n.id}" x1="0" y1="0" x2="${n.dx}" y2="${n.dy}" stroke="${purple(0.50)}" stroke-width="1.5"/>`).join('')}
     `;
     const highlightSpoke = (id, on) => svg.querySelector(`[data-spoke="${id}"]`)?.classList.toggle('on', on);
     const core = ensureHubAvatar();
@@ -616,9 +632,18 @@
     logTime: s.num < activeNum ? s.logTime : s.num === activeNum ? activeLog : '--:--:--',
   }));
 
+  // The chat-to-edit replies, played out one after another as the user asks for changes to a step's artifact.
+  const CHAT_REPLIES = [
+    (step) => `Done — folded that into ${step}. I marked it as an edit on this step.`,
+    () => 'Good call. Reworked that section; it reads tighter and keeps the original meaning.',
+    () => 'Updated the draft alongside the original, so the diff stays clean.',
+    (step) => `Added to ${step}. Want the same note logged as your rating comment?`,
+  ];
+  const chatReplyFor = (logLabel) => CHAT_REPLIES[ui.chatReplies++ % CHAT_REPLIES.length](logLabel);
+
   const SAMPLE_TASKS = [
     { id: 'mr-482', code: 'MR !482', by: 'Codexia Agent', ago: '12 min ago', title: 'E2E: Add multi-currency wallet top-up flow', src: 'codexia/wallet-topup', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:47:12', step: 3, steps: makeSteps(2, 3, '00:12:38') },
-    { id: 'mr-479', code: 'MR !479', by: 'Jarvis Agent', ago: '28 min ago', title: 'Fix OAuth PKCE token refresh race on system wake', src: 'jarvis/auth-refresh', dst: 'main', status: 'Needs review', tone: 'cyan', logged: '00:24:10', step: 2, steps: makeSteps(1, 2, '00:09:42') },
+    { id: 'mr-479', code: 'MR !479', by: 'Orvix Agent', ago: '28 min ago', title: 'Fix OAuth PKCE token refresh race on system wake', src: 'orvix/auth-refresh', dst: 'main', status: 'Needs review', tone: 'cyan', logged: '00:24:10', step: 2, steps: makeSteps(1, 2, '00:09:42') },
     { id: 'tsk-474', code: 'TSK #474', by: 'You', ago: '1 hr ago', title: 'Refine dark glassmorphism radial hub orbital interactions', src: 'ui/radial-hub', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:38:05', step: 4, steps: makeSteps(3, 4, '00:14:20') },
     { id: 'mr-471', code: 'MR !471', by: 'Codexia Agent', ago: '2 hr ago', title: 'Add exponential backoff to webhook delivery worker', src: 'codexia/webhook-retry', dst: 'release/2.4', status: 'Ready to merge', tone: 'green', logged: '01:02:18', step: 5, steps: makeSteps(4, 5, '00:18:10') },
     { id: 'tsk-468', code: 'TSK #468', by: 'Sprint Bot', ago: '3 hr ago', title: 'Migrate local session cache to WAL SQLite checkpointing', src: 'infra/sqlite-wal', dst: 'main', status: 'Planning', tone: 'purple', logged: '00:15:44', step: 2, steps: makeSteps(1, 2, '00:07:19') },
@@ -719,8 +744,51 @@
               el('small', { textContent: s.sub })));
           })))));
 
-    // Middle detail column intentionally kept clean & empty for now per user request.
-    const middleCol = el('section', { className: 'px td-card td-middle', 'aria-label': 'Step detail canvas' });
+    // The middle column: a chat to edit the step's artifact in place. The conversation is per task.
+    const chatName = (who) => (who === 'me' ? 'You' : state.name ?? 'Orvix');
+    const chatMsgs = (ui.chat[t.id] ??= [{
+      who: 'ai',
+      text: `This is ${t.by}'s ${activeStep.logLabel}, exactly as it arrived. Ask for a change — "explain the FX cache", "add an idempotency section", "cut it to the key points" — and I'll edit it in place.`,
+    }]);
+    const chatInput = el('input', {
+      className: 'px td-chat-input', type: 'text', placeholder: `Ask to edit "${activeStep.logLabel}"…`,
+      'data-k': 'td-chat-input', 'aria-label': 'Ask to edit this step',
+      on: {
+        keydown: (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); sendChat(); }
+          else if (e.key === 'Escape') { e.stopPropagation(); chatInput.blur(); }
+        },
+      },
+    });
+    // Re-sends are timed, not awaited: the reply lands a beat later, like the agent answering. The log stays
+    // pinned to the newest message.
+    const stick = () => requestAnimationFrame(() => { const log = document.querySelector('.td-chat-log'); if (log) log.scrollTop = log.scrollHeight; });
+    stick();
+    const sendChat = () => {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = '';
+      chatMsgs.push({ who: 'me', text: text.slice(0, 500) });
+      render('td-chat-input', true);
+      stick();
+      clearTimeout(sendChat.t);
+      sendChat.t = setTimeout(() => {
+        chatMsgs.push({ who: 'ai', text: chatReplyFor(activeStep.logLabel) });
+        render('td-chat-input', true);
+        stick();
+      }, 650);
+    };
+    const middleCol = el('section', { className: 'px td-card td-middle', 'aria-label': 'Chat to edit' },
+      el('div', { className: 'td-card-head' },
+        el('span', { className: 'td-card-title', textContent: 'Chat to edit' }),
+        el('span', { className: 'td-chat-cap', textContent: activeStep.logLabel })),
+      el('div', { className: 'td-chat-log', role: 'log', 'aria-live': 'polite' },
+        chatMsgs.map((m) => el('div', { className: `td-msg ${m.who}` },
+          el('span', { className: 'td-msg-who', textContent: chatName(m.who) }),
+          el('span', { className: 'td-msg-text', textContent: m.text })))),
+      el('div', { className: 'td-chat-form' },
+        chatInput,
+        el('button', { className: 'px td-chat-send', type: 'button', 'data-k': 'td-chat-send', 'aria-label': 'Send', on: { click: sendChat } }, 'Send')));
 
     const timelogCard = el('div', { className: 'px td-card td-timelog' },
       el('div', { className: 'td-card-head' },
@@ -821,8 +889,8 @@
       v ? group('Listening & Microphone', 'Controls for voice calls, meetings, and hands-free listening.', null,
         toggle('Voice control', v.keys ? `Hold ${v.keys} to talk` : 'Use your talk shortcut', v.on, () => act('voice'), 'meeting_voice'),
         micPicker(v),
-        toggle('Auto-listen after replies', v.on ? (v.listenEvery ? 'Mic opens after every reply.' : 'Mic opens when Jarvis asks a question.') : 'Needs Voice control on', v.autoListen, () => act('autolisten'), 'meeting_autolisten'),
-        v.wake ? toggle('Wake word', `Say “Hey ${v.wakeName || 'Jarvis'}” hands-free`, v.wakeWord, () => act('wakeword'), 'meeting_wakeword') : null) : null,
+        toggle('Auto-listen after replies', v.on ? (v.listenEvery ? 'Mic opens after every reply.' : 'Mic opens when Orvix asks a question.') : 'Needs Voice control on', v.autoListen, () => act('autolisten'), 'meeting_autolisten'),
+        v.wake ? toggle('Wake word', `Say “Hey ${v.wakeName || 'Orvix'}” hands-free`, v.wakeWord, () => act('wakeword'), 'meeting_wakeword') : null) : null,
       foot(el('span', { className: 'links' },
         link('Speaking & voice provider →', () => show('speaking'), { k: 'go-speaking' }),
         link('Listening & shortcuts →', () => show('listening'), { k: 'go-listening' })), null),
@@ -861,7 +929,7 @@
     ];
     return [
       hubSubhead('docs', 'Doc / Note', using ? 'Active' : 'Setup'),
-      group('Second brain', using ? 'Jarvis reads and organizes notes from your workspace below.' : 'Connect a folder of Markdown notes, research, and projects.', null,
+      group('Second brain', using ? 'Orvix reads and organizes notes from your workspace below.' : 'Connect a folder of Markdown notes, research, and projects.', null,
         el('div', { className: 'setting' },
           el('span', {}, 'Notes folder', el('small', { title: using || '', textContent: using || (b.missing ? `Can't find ${b.saved?.root}` : 'Not connected yet') }),
             b.found?.length ? el('small', { className: 'wrap ok', textContent: `Active folders: ${b.found.join(', ')}` }) : null),
@@ -1117,7 +1185,7 @@
         el('span', { className: 'acct-name' }, p.label, p.on ? el('span', { className: 'led on', role: 'img', 'aria-label': p.method === 'local' ? 'Connected' : 'Signed in', 'data-tip': p.method === 'local' ? 'Connected' : 'Signed in' }) : null),
         p.on ? el('span', { className: 'row-btns' },
           p.key ? changeKey(p) : null,
-          ui.key === p.id ? null : armed(p.signedIn && !p.keySaved ? 'Sign out' : 'Remove', 'Confirm', `signout:${p.id}`, `signout:${p.id}`, `Remove ${p.label} from Jarvis`))
+          ui.key === p.id ? null : armed(p.signedIn && !p.keySaved ? 'Sign out' : 'Remove', 'Confirm', `signout:${p.id}`, `signout:${p.id}`, `Remove ${p.label} from Orvix`))
           : state.loggingIn === p.id ? el('span', { className: 'waiting', textContent: 'Signing in…' })
           : p.method === 'oauth' ? (p.key ? el('span', { className: 'links' }, signIn(p), addKey(p)) : signIn(p))
           : addKey(p)),
@@ -1264,7 +1332,7 @@
       if (!t) {
         const cv = el('canvas', { 'aria-hidden': 'true' });
         const b = el('button', { className: 'px looktile', type: 'button', role: 'radio', 'data-k': `look:${id}` }, cv, el('span', { className: 'name', textContent: name }));
-        const r = liveJarvis(cv, 104, 76, { look: id, y: 0.55, form: state.size });
+        const r = liveOrvix(cv, 104, 76, { look: id, y: 0.55, form: state.size });
         t = { b, r, waved: 0 };
         const wave = () => { if (r && Date.now() - t.waved > 3500) { t.waved = Date.now(); r.act('wave'); } };
         b.addEventListener('pointerenter', wave);
@@ -1409,8 +1477,8 @@
           el('p', { className: 'sub', textContent: 'Mic waits for you' }),
           picks('Mic waits for you', v.listenChoices.map((s) => [String(s), `${s} s`]), String(v.listenSecs), (x) => act(`listensecs:${x}`), 'listensecs')) : null,
         toggle('Listen after reminders', needs('Mic opens after a reminder, so you can say “snooze 10 minutes”.'), v.snoozeListen, () => act('snoozelisten'), 'snoozelisten'),
-        v.wake ? toggle('Wake word', needs(`Say “Hey ${v.wakeName || 'Jarvis'}” to talk. Mic stays on.`), v.wakeWord, () => act('wakeword'), 'wakeword') : null,
-        v.wake ? el('div', { className: 'setting' }, el('span', {}, 'Wake word name', el('small', { textContent: `Hey ${v.wakeName || 'Jarvis'}` })),
+        v.wake ? toggle('Wake word', needs(`Say “Hey ${v.wakeName || 'Orvix'}” to talk. Mic stays on.`), v.wakeWord, () => act('wakeword'), 'wakeword') : null,
+        v.wake ? el('div', { className: 'setting' }, el('span', {}, 'Wake word name', el('small', { textContent: `Hey ${v.wakeName || 'Orvix'}` })),
           link('Change', () => act('wakename'), { k: 'wakename', aria: 'Change the wake word name' })) : null))];
   }
   // The keys that work from anywhere. On Wayland no app may hold its own, so it lists the commands to bind instead.
@@ -1431,10 +1499,10 @@
       sc.highlight ? group('Highlight', 'Hold two keys and move the cursor round something to show me.', null,
         el('div', { className: 'setting' }, el('span', {}, sc.highlight.words ?? 'Off',
           el('small', { className: 'wrap', textContent: sc.highlight.note })))) : null,
-      w ? group('Type to me', 'Tap two keys together to open a text box by the cursor.', null,
+      w ? group('Type to me', 'Press a shortcut or tap two keys together to open a text box by the cursor.', null,
         picks('Type-to-ask keys', [...w.pairs, ['off', 'Off']], w.value, (x) => act(`write:${x}`), 'write',
-          Object.fromEntries([...w.pairs.map(([id, keys]) => [id, `Tap ${keys} together, anywhere, to type to me.`]),
-            ['off', 'No tap opens the text box, so the keys stay free for other apps. The Ask button on Home still opens it.']]))) : null,
+          Object.fromEntries([...w.pairs.map(([id, keys]) => [id, /\b(Control|Alt|Shift|Command)\b.*\b(Key|Digit|[A-Z0-9])\b/.test(id) ? `Press ${keys} anywhere to type to me.` : `Tap ${keys} together, anywhere, to type to me.`]),
+            ['off', 'No shortcut opens the text box, so the keys stay free for other apps. The Ask button on Home still opens it.']]))) : null,
       group('Other keys', 'Press Change, then the new keys. Esc cancels.', null,
         sc.keys.map(({ id, words }) => {
           const rec = ui.rec === id, label = SHORTCUT_LABELS[id] ?? id;
@@ -1810,7 +1878,7 @@
   window.__panelOpen = (fromBottom = false) => {
     panelSizeMode = null;
     body.classList.remove('shut', 'shutting', 'opening');
-    // Jarvis switches on with the panel, and waves if it's been a while.
+    // Orvix switches on with the panel, and waves if it's been a while.
     for (const a of [avatar, hubAvatar]) if (a) { a.kit.vanish(null, true); setTimeout(() => { a.appear(); if (Date.now() - seen.opened > 10 * 60e3) setTimeout(() => a.act('wave'), 500); }, REDUCED.matches ? 0 : 120); }
     seen.opened = Date.now();
     body.classList.toggle('from-bottom', !!fromBottom);
@@ -1856,7 +1924,7 @@
 
   // ---------------------------------------------------------------- browser preview
   function preview() {
-    document.title = 'Jarvis panel (preview with sample data)';
+    document.title = 'Orvix panel (preview with sample data)';
     const at = Date.now(), q = new URLSearchParams(location.search);
     const CLAUDE_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
     const s = {
@@ -1889,7 +1957,7 @@
         { at: at - 9.4 * 60e3, kind: 'ask', text: 'what does this error mean' },
       ],
       usage: { requests: 14, tokens: 31240 },
-      facts: [{ id: 'f1', text: 'Prefers short answers in the morning' }, { id: 'f2', text: 'Working on the Jarvis 1.0 launch, due end of month' }, { id: 'f3', text: 'Has a cat called Miso' }],
+      facts: [{ id: 'f1', text: 'Prefers short answers in the morning' }, { id: 'f2', text: 'Working on the Orvix 1.0 launch, due end of month' }, { id: 'f3', text: 'Has a cat called Miso' }],
       commitments: [{ id: 'c1', text: 'Send the launch email', when: 'Fri 7 Nov, 10:00', overdue: false }, { id: 'c2', text: 'Book the dentist', when: 'Mon 3 Nov, 09:00', overdue: true }],
       jobs: [{ id: 'j1a2b3c', title: 'Tech news', paused: false, next: 'Thu 6 Nov, 08:00', repeat: 'weekdays', last: 'Last: Summed up 6 stories on AI chips and a Mac update', bad: false },
         { id: 'j4d5e6f', title: 'Tidy Downloads', paused: true, next: 'Paused', repeat: 'Fri', last: "Didn't run: Allow File Edits & Commands is off", bad: true }],
@@ -1899,7 +1967,7 @@
         { name: 'notion', remote: true, where: 'https://mcp.notion.com/mcp', enabled: true, state: 'needs-login', toolCount: 0, error: 'Requires login.' },
         { name: 'everything', remote: false, where: 'npx -y @modelcontextprotocol/server-everything', enabled: true, state: 'error', toolCount: 0, error: 'spawn npx ENOENT' },
         { name: 'files', remote: false, where: 'npx -y @modelcontextprotocol/server-filesystem ~/Desktop', enabled: false, state: 'off', toolCount: 0, error: null }],
-      name: 'JARVIS', look: 'jarvis', looks: [['jarvis', 'JARVIS'], ['glayos', 'GlayOS'], ['ultren', 'Ultren'], ['sarah', 'Sarah'], ['adrian', 'Adrian'], ['rita', 'Rita X']],
+      name: 'Orvix', look: 'orvix', looks: [['orvix', 'Orvix'], ['glayos', 'GlayOS'], ['ultren', 'Ultren'], ['sarah', 'Sarah'], ['adrian', 'Adrian'], ['rita', 'Rita X']],
       size: 'default', sizes: [['default', 'Default'], ['small', 'Small'], ['cursor', 'Cursor']],
       replies: 'voice', fishKey: true, fishModel: 'drama-3', fishFree: false,
       // ?tts=gemini: Gemini as the voice, its key saved.
@@ -1925,7 +1993,7 @@
       fallbacks: { on: true, slots: ['gemini:gemini-3.8-flash', ''], limited: [{ label: 'Claude', until: at + 40 * 60e3 }], using: 'gemini:gemini-3.8-flash' },
       // Effort per slot: '' is automatic (low); computer use is set to High, and backup 1 (Gemini, which only thinks at High) too.
       efforts: { default: '', computer: 'high', code: '', agents: '', draw: '', web: '', backup1: 'high', backup2: '' },
-      voice: { on: true, keys: '⌃⌥', ready: true, mac: true, lang: 'auto', langOnline: null, studioSpeak: 'short', mute: true, autoListen: q.has('listen'), listenEvery: false, listenSecs: 8, listenChoices: [3, 5, 8, 10, 15], mics: [{ id: 'BuiltIn', name: 'MacBook Pro Microphone' }, { id: 'airpods', name: 'AirPods Pro' }], mic: '', micAuto: 'MacBook Pro Microphone', wake: !q.has('nowake'), wakeWord: false, wakeName: 'Jarvis', download: null }, askKeys: '⌥⌘', brief: { on: true, todoist: false, canTodoist: true }, focus: { until: null, task: '', list: ['YouTube', 'Reddit', 'X', 'Steam', 'Netflix'], custom: false }, sync: { dir: '', at: null, error: null, paused: false }, secondBrain: { saved: null, using: null, missing: false, found: [], home: '/Users/you' }, shortcuts: { talk: { value: 'control+option', pairs: [['control+option', 'Control+Option'], ['option+command', 'Option+Command'], ['control+command', 'Control+Command'], ['control+shift', 'Control+Shift'], ['option+shift', 'Option+Shift']] }, keys: [{ id: 'summon', words: 'Control+Option+S' }, { id: 'snap', words: 'Control+Option+A' }, { id: 'list', words: 'Control+Option+L' }] }, writeKeys: { value: 'option+command', pairs: [['option+command', 'Option+Command'], ['control+command', 'Control+Command'], ['control+shift', 'Control+Shift'], ['option+shift', 'Option+Shift']] },
+      voice: { on: true, keys: '⌃⌥', ready: true, mac: true, lang: 'auto', langOnline: null, studioSpeak: 'short', mute: true, autoListen: q.has('listen'), listenEvery: false, listenSecs: 8, listenChoices: [3, 5, 8, 10, 15], mics: [{ id: 'BuiltIn', name: 'MacBook Pro Microphone' }, { id: 'airpods', name: 'AirPods Pro' }], mic: '', micAuto: 'MacBook Pro Microphone', wake: !q.has('nowake'), wakeWord: false, wakeName: 'Orvix', download: null }, askKeys: '⌥⌘', brief: { on: true, todoist: false, canTodoist: true }, focus: { until: null, task: '', list: ['YouTube', 'Reddit', 'X', 'Steam', 'Netflix'], custom: false }, sync: { dir: '', at: null, error: null, paused: false }, secondBrain: { saved: null, using: null, missing: false, found: [], home: '/Users/you' }, shortcuts: { talk: { value: 'control+option', pairs: [['control+option', 'Control+Option'], ['option+command', 'Option+Command'], ['control+command', 'Control+Command'], ['control+shift', 'Control+Shift'], ['option+shift', 'Option+Shift']] }, keys: [{ id: 'summon', words: 'Control+Option+S' }, { id: 'snap', words: 'Control+Option+A' }, { id: 'list', words: 'Control+Option+L' }] }, writeKeys: { value: 'option+command', pairs: [['option+command', 'Option+Command'], ['control+command', 'Control+Command'], ['control+shift', 'Control+Shift'], ['option+shift', 'Option+Shift']] },
       sound: true, notch: q.has('notch') || q.has('capsule') ? 'drop' : null, notchReal: q.has('notch'), actions: false, skipAllow: false, login: { on: true },
       update: { available: new URLSearchParams(location.search).has('update') && new URLSearchParams(location.search).get('update') !== 'failed' ? '0.9.1' : null, installing: false, checking: false, result: null },
       intro: false,
@@ -1962,7 +2030,7 @@
       if (cmd === 'pick_folder') return '/Users/you/Documents/Notes';
       if (cmd !== 'sidecar_send') return null;
       console.log('[preview] would send', JSON.stringify(args.msg));
-      // A look change comes back as new state, as from the sidecar, so Jarvis's reaction can be seen.
+      // A look change comes back as new state, as from the sidecar, so Orvix's reaction can be seen.
       if (args.msg?.type === 'copy_problem') setTimeout(() => window.__panel({ kind: 'copied', which: 'problem', ok: q.get('copy') !== 'fail' }), 150);
       const id = args.msg?.id ?? '';
       if (id.startsWith('size:')) { s.size = id.slice(5); setTimeout(() => window.__panel({ kind: 'state', state: s }), 120); }

@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Jarvis on the desktop</title>
+<title>Orvix on the desktop</title>
 <style>
   /* Bubble and research-card text (the setup guide's body font). */
   @font-face { font-family: "Martian Mono"; src: url("onboarding/fonts/martian-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
   /* Arabic (Readex Pro): the letters of an Arabic reply, which Martian Mono has none of. */
   @font-face {
-    font-family: "Jarvis Arabic";
+    font-family: "Orvix Arabic";
     src: url("onboarding/fonts/readex-pro-arabic.woff2") format("woff2");
     font-weight: 160 700;
     font-display: swap;
@@ -16,7 +16,7 @@
     unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2010-2011, U+204F;
   }
   @font-face {
-    font-family: "Jarvis Arabic RTL";
+    font-family: "Orvix Arabic RTL";
     src: url("onboarding/fonts/readex-pro-arabic.woff2") format("woff2");
     font-weight: 160 700;
     font-display: swap;
@@ -32,34 +32,85 @@
     /* Never selectable: a stray triple-click or Select All tints a selected canvas solid grey over its whole box. */
     -webkit-user-select: none; user-select: none; }
   canvas:active { cursor: grabbing; }
+
+  /* ---- design system: shadcn/ui core tokens (HSL triplets, consumed as hsl(var(--x))) ----
+     The same three-layer block lives on .frame in panel/panel.css and :root in onboarding/onboarding.css;
+     keep the three in step (panel/design.md is the source of truth). Overlay windows self-host it because
+     desktop.html deliberately loads no shared CSS — the widgets float over the user's screen. */
+  :root {
+    --background: 228 33% 97%;                                      /* the paper background (cards float on it) */
+    --foreground: 228 15% 13%;
+    --card: 0 0% 100%; --card-foreground: 228 15% 13%;              /* cards */
+    --popover: 0 0% 100%; --popover-foreground: 228 15% 13%;        /* tooltip */
+    --primary: 247 73% 63%; --primary-foreground: 0 0% 100%;        /* the Orvix purple */
+    --secondary: 230 37% 97%; --secondary-foreground: 228 15% 13%;  /* softest wells */
+    --muted: 231 33% 96%; --muted-foreground: 229 10% 59%;          /* inset wells / muted text */
+    --accent: 251 84% 95%; --accent-foreground: 251 63% 54%;        /* accent tint fills / text on them */
+    --destructive: 4 76% 40%; --destructive-foreground: 0 0% 100%;
+    --border: 230 29% 92%; --input: 230 29% 92%;
+    --ring: 247 73% 63%;
+    /* ---- shadcn/ui radius scale ---- */
+    --radius: 12px; --radius-sm: calc(var(--radius) - 4px); --radius-md: var(--radius);
+    --radius-lg: calc(var(--radius) + 1px); --radius-xl: calc(var(--radius) + 4px);
+    /* ---- Orvix extension layer (shadcn naming, same triplets) ---- */
+    --foreground-secondary: 228 9% 32%;
+    --border-strong: 229 24% 86%;
+    --edge-hi: 0 0% 100%;                                           /* the 1px top highlight on white cards */
+    --btn-dark-hi: 217 33% 17% / 0.95;                              /* the dark button hover */
+    --success: 142 72% 29%; --warning: 35 92% 33%; --info: 193 82% 31%; --live: 173 80% 40%;
+    --ok-soft: hsl(142 56% 91%); --ok-line: hsl(144 49% 83%);
+    --warn-soft: hsl(43 90% 92%); --warn-line: hsl(45 78% 82%);
+    --info-soft: hsl(188 62% 91%); --info-line: hsl(188 54% 84%);
+    --danger-soft: hsl(9 88% 94%); --danger-line: hsl(8 75% 87%);
+    /* ---- elevation: floating cards need more lift than in-window cards ---- */
+    --shadow-card: 0 8px 22px hsl(228 30% 10% / 0.10);
+    --shadow-pop: 0 14px 38px hsl(228 30% 10% / 0.26), 0 2px 6px hsl(228 30% 10% / 0.10);
+    --shadow-frame: 0 18px 46px hsl(228 30% 10% / 0.28);
+    --ring-halo: 0 0 0 2px hsl(var(--primary) / 0.28);
+    /* ---- aliases: the shared semantic names, computed from the core above ---- */
+    --ink: hsl(var(--foreground)); --ink-2: hsl(var(--foreground-secondary)); --ink-3: hsl(var(--muted-foreground));
+    --bg: hsl(var(--background));
+    --surface: hsl(var(--card)); --surface-2: hsl(var(--muted)); --surface-3: hsl(var(--secondary));
+    --hover: hsl(var(--muted) / 0.8);
+    /* cards float over arbitrary screen content: a touch of glass, but still light */
+    --panel: hsl(var(--card) / 0.95); --panel-hi: hsl(var(--secondary));
+    --line: hsl(var(--border)); --line-hi: hsl(var(--border-strong)); --line-hot: hsl(var(--primary));
+    --accent-soft: hsl(var(--accent)); --accent-line: hsl(253 79% 89%);
+    --accent-ink: hsl(var(--primary-foreground)); --accent-lo: hsl(var(--accent-foreground)); --accent-hi: hsl(252 84% 71%);
+    --ok: hsl(var(--success)); --warn: hsl(var(--warning)); --danger: hsl(var(--destructive));
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --sans: "Segoe UI Variable", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Orvix Arabic", system-ui, sans-serif;
+    --mono: "Martian Mono", "Orvix Arabic", ui-monospace, "SF Mono", Menlo, monospace;
+    color-scheme: light;
+  }
 </style>
 </head>
 <body>
-<canvas id="stage" aria-label="Jarvis roaming the desktop"></canvas>
-<script src="jarvis/core.js"></script>
-<script src="jarvis/markdown.js"></script>
-<script src="jarvis/sfx.js"></script>
-<script src="jarvis/voice-out.js"></script>
-<script src="jarvis/glass.js"></script>
-<script src="jarvis/minis.js"></script>
-<script src="jarvis/agent-home.js"></script>
-<script src="jarvis/agent.js"></script>
-<script src="jarvis/agent-tools.js"></script>
-<script src="jarvis/agent-cards.js"></script>
-<script src="jarvis/agent-panel.js"></script>
-<script src="jarvis/jarvis.js"></script>
-<script src="jarvis/people.js"></script>
-<script src="jarvis/10-dither.js"></script>
-<script src="jarvis/12-sidekick.js"></script>
-<script>Jarvis.bootDesktop(document.getElementById("stage")); document.fonts.load('500 13px "Martian Mono"'); document.fonts.load('500 13px "Jarvis Arabic"', 'م'); document.fonts.load('500 13px "Jarvis Arabic RTL"', 'م ');</script>
-<script src="jarvis/ink3d.js"></script>
-<script src="jarvis/world.js"></script>
-<script src="jarvis/ink.js"></script>
-<script src="jarvis/sidebar.js"></script>
-<script src="jarvis/pen.js"></script>
+<canvas id="stage" aria-label="Orvix roaming the desktop"></canvas>
+<script src="orvix/core.js"></script>
+<script src="orvix/markdown.js"></script>
+<script src="orvix/sfx.js"></script>
+<script src="orvix/voice-out.js"></script>
+<script src="orvix/glass.js"></script>
+<script src="orvix/minis.js"></script>
+<script src="orvix/agent-home.js"></script>
+<script src="orvix/agent.js"></script>
+<script src="orvix/agent-tools.js"></script>
+<script src="orvix/agent-cards.js"></script>
+<script src="orvix/agent-panel.js"></script>
+<script src="orvix/orvix.js"></script>
+<script src="orvix/people.js"></script>
+<script src="orvix/10-dither.js"></script>
+<script src="orvix/12-sidekick.js"></script>
+<script>Orvix.bootDesktop(document.getElementById("stage")); document.fonts.load('500 13px "Martian Mono"'); document.fonts.load('500 13px "Orvix Arabic"', 'م'); document.fonts.load('500 13px "Orvix Arabic RTL"', 'م ');</script>
+<script src="orvix/ink3d.js"></script>
+<script src="orvix/world.js"></script>
+<script src="orvix/ink.js"></script>
+<script src="orvix/sidebar.js"></script>
+<script src="orvix/pen.js"></script>
 <script>document.fonts.load('800 16px "Doto"');</script>
-<script src="jarvis/ask-bar.js"></script>
-<script src="jarvis/notch.js"></script>
-<script src="jarvis/host.js"></script>
+<script src="orvix/ask-bar.js"></script>
+<script src="orvix/notch.js"></script>
+<script src="orvix/host.js"></script>
 </body>
 </html>

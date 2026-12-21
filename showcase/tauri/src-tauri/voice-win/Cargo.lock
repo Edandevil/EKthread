@@ -576,19 +576,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
-name = "jarvis-voice"
-version = "0.1.0"
-dependencies = [
- "cpal",
- "hound",
- "parakeet-rs",
- "png",
- "serde_json",
- "windows-sys",
- "x11rb",
-]
-
-[[package]]
 name = "jni"
 version = "0.22.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1081,6 +1068,19 @@ dependencies = [
  "hmac-sha256",
  "lzma-rust2",
  "ureq",
+]
+
+[[package]]
+name = "orvix-voice"
+version = "0.1.0"
+dependencies = [
+ "cpal",
+ "hound",
+ "parakeet-rs",
+ "png",
+ "serde_json",
+ "windows-sys",
+ "x11rb",
 ]
 
 [[package]]

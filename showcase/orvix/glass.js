@@ -1,12 +1,17 @@
-// The card look shared by the Sidekick's own UI (bubbles, the thinking tag, task tags, the step list): the same
-// stepped corners, dark glass, teal edge, glint and Martian Mono as the drawings' cards (ink.js) and the reminders.
-(() => {
-  const R = window.Jarvis;
+  // The card look shared by the Sidekick's own UI (bubbles, the thinking tag, task tags, the step list): the same
+  // stepped corners, white paper, purple edge, glint and Martian Mono as the drawings' cards (ink.js) and the reminders.
+  // Canvas can't read var(), so the chrome constants hold the light-theme values of the tokens on :root in
+  // desktop.html (shadcn core + extension on .frame in panel.css): GLASS/TEXT/DIM ← card/foreground/muted,
+  // ACC/HOT/MID/DEEP ← primary/primary-hi/success/muted-ink, CORAL/NOTE ← destructive/warning. The pen's underlay
+  // stays a dark edge so its teal strokes read on the light cards and on the user's own windows.
+  (() => {
+  const R = window.Orvix;
   if (!R || typeof document === 'undefined') return;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const ACC = '#5ef2d6', HOT = '#e6fffa', MID = '#32c9ad', DEEP = '#1a3647', EDGE = 'rgba(4,12,20,0.65)';
-  const GLASS = 'rgba(13,20,31,0.88)', TEXT = '#f1f6fb', DIM = '#8da3b8', CORAL = '#ff9488', NOTE = '#f2aba3';
-  const MONO = '"Martian Mono", "Jarvis Arabic", ui-monospace, monospace';
+  const ACC = '#6d5ce6', HOT = '#8a7cf2', MID = '#237040', DEEP = '#6f7484', EDGE = 'rgba(28,30,38,0.20)';
+  const PEN_EDGE = 'rgba(4,12,20,0.65)';
+  const GLASS = 'rgba(255,255,255,0.94)', TEXT = '#1c1e28', DIM = '#8b8f9e', CORAL = '#b42318', NOTE = '#a26106';
+  const MONO = '"Martian Mono", "Orvix Arabic", ui-monospace, monospace';
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const rgba = (h, a) => `rgba(${hex(h).join(',')},${a})`;
 
@@ -59,20 +64,21 @@
     return p;
   }
 
-  // Dark frosted glass with soft shadow, subtle luminous edge, and top specular highlight.
+  // White paper glass with soft slate shadow, hairline edge, and top specular highlight.
   function chrome(c, x, y, w, h, o = {}) {
-    const path = o.path || steppedPath(x, y, w, h, o.corner ?? 9, o.tail), edge = o.edge || ACC;
+    const path = o.path || steppedPath(x, y, w, h, o.corner ?? 9, o.tail);
     c.save();
     const grad = c.createLinearGradient(x, y, x, y + Math.max(20, h));
-    grad.addColorStop(0, 'rgba(22,33,48,0.90)');
-    grad.addColorStop(1, 'rgba(10,16,26,0.90)');
+    grad.addColorStop(0, 'rgba(255,255,255,0.97)');
+    grad.addColorStop(1, 'rgba(246,247,250,0.94)');
     c.fillStyle = o.fill || grad;
-    c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 20; c.shadowOffsetY = 6; c.fill(path);
-    c.shadowColor = rgba(edge, 0.38); c.shadowBlur = 10; c.shadowOffsetY = 0;
-    c.strokeStyle = 'rgba(255,255,255,0.13)'; c.lineWidth = 1.2; c.stroke(path);
-    c.strokeStyle = rgba(edge, 0.65); c.lineWidth = 1.1; c.globalAlpha *= 0.85; c.stroke(path);
+    c.shadowColor = 'rgba(28,30,38,0.26)'; c.shadowBlur = 18; c.shadowOffsetY = 6; c.fill(path);
+    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+    // Quiet elevation on white (design.md §2): a slate hairline by default; an explicit edge is the tinted one
+    // (the thinking tag's purple, a failed tag's red), still without a colored glow.
+    c.strokeStyle = o.edge ? rgba(o.edge, 0.55) : EDGE; c.lineWidth = 1.2; c.stroke(path);
     if (o.glint !== false && w > 28) {
-      c.globalAlpha *= 0.55; c.shadowBlur = 0; c.strokeStyle = 'rgba(255,255,255,0.42)'; c.lineWidth = 1;
+      c.globalAlpha *= 0.55; c.shadowBlur = 0; c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1;
       const r = clamp((o.corner ?? 9) * 1.45, 2, w / 2 - 2);
       c.beginPath(); c.moveTo(x + r + 2, y + 1.2); c.lineTo(x + Math.min(w - r - 2, Math.max(r + 12, w * 0.55)), y + 1.2); c.stroke();
     }
@@ -81,14 +87,14 @@
 
   const meas = document.createElement('canvas').getContext('2d');
   const textW = (s, font) => { meas.font = font; return meas.measureText(String(s ?? '')).width; };
-  // Words typing themselves in; the last couple land white. Returns the full width.
+  // Words typing themselves in; the last couple land in the accent. Returns the full width.
   function typed(c, str, x, y, font, color, u = 1, o = {}) {
     str = String(str ?? '');
     c.save(); c.font = R.rtlFont ? R.rtlFont(str, font) : font; c.textBaseline = o.baseline || 'middle'; c.textAlign = 'left';
     const full = c.measureText(str).width, x0 = o.anchor === 'middle' ? x - full / 2 : o.anchor === 'end' ? x - full : x;
     const n = Math.floor(str.length * clamp(u, 0, 1));
     if (n >= str.length) { c.fillStyle = color; c.fillText(str, x0, y); }
-    else if (n > 0) { const head = str.slice(0, Math.max(0, n - 2)); c.fillStyle = color; c.fillText(head, x0, y); c.fillStyle = '#ffffff'; c.fillText(str.slice(head.length, n), x0 + c.measureText(head).width, y); }
+    else if (n > 0) { const head = str.slice(0, Math.max(0, n - 2)); c.fillStyle = color; c.fillText(head, x0, y); c.fillStyle = HOT; c.fillText(str.slice(head.length, n), x0 + c.measureText(head).width, y); }
     c.restore();
     return full;
   }
@@ -129,13 +135,13 @@
     if (u <= 0) return;
     const path = new Path2D(); pts.slice(0, n).forEach((q, i) => (i ? path.lineTo(q[0], q[1]) : path.moveTo(q[0], q[1])));
     c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
-    c.strokeStyle = EDGE; c.lineWidth = w + 2; c.stroke(path);
+    c.strokeStyle = PEN_EDGE; c.lineWidth = w + 2; c.stroke(path);
     c.shadowColor = rgba(color, 0.7); c.shadowBlur = 6; c.strokeStyle = color; c.lineWidth = w; c.stroke(path);
     c.restore();
   }
 
-  // Sleek rounded pill button: filled is glowing mint-cyan with dark ink, otherwise dark glass with a luminous edge.
-  const CHIP_F = `700 11px ${MONO}`, INK_DARK = '#041d19';
+  // Sleek rounded pill button: filled is the purple primary with white ink, otherwise white paper with a purple edge.
+  const CHIP_F = `700 11px ${MONO}`, ON_ACCENT = '#ffffff';
   const mix = (a, b, k) => `rgb(${hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * k)).join(',')})`;
   const chipW = (label) => Math.round(textW(label, CHIP_F) + 24);
   function chip(c, x, y, w, h, label, o = {}) {
@@ -144,21 +150,21 @@
     if (o.focus) { c.strokeStyle = HOT; c.lineWidth = 2; c.stroke(steppedPath(x - 3, y - 3, w + 6, h + 6, r + 2)); }
     if (o.down) c.translate(0, 1.5);
     const face = steppedPath(x, y, w, h, r);
-    c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 8; c.shadowOffsetY = 3;
+    c.shadowColor = o.filled ? rgba(ACC, 0.30) : 'rgba(28,30,38,0.14)'; c.shadowBlur = 8; c.shadowOffsetY = 3;
     if (o.filled) {
-      c.fillStyle = o.hover ? mix(ACC, '#ffffff', 0.25) : ACC; c.fill(face);
+      c.fillStyle = o.hover ? mix(ACC, '#ffffff', 0.18) : ACC; c.fill(face);
       c.shadowBlur = 0; c.shadowOffsetY = 0;
-      c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 1; c.stroke(face);
+      c.strokeStyle = 'rgba(255,255,255,0.30)'; c.lineWidth = 1; c.stroke(face);
     } else {
       c.fillStyle = GLASS; c.fill(face);
       c.shadowBlur = 0; c.shadowOffsetY = 0;
       if (o.hover) { c.fillStyle = rgba(ACC, 0.16); c.fill(face); }
-      c.strokeStyle = rgba(ACC, 0.72); c.lineWidth = 1.25; c.stroke(face);
+      c.strokeStyle = rgba(ACC, 0.60); c.lineWidth = 1.25; c.stroke(face);
     }
-    c.font = CHIP_F; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = o.filled ? INK_DARK : TEXT;
+    c.font = CHIP_F; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = o.filled ? ON_ACCENT : TEXT;
     c.fillText(String(label ?? ''), x + w / 2, y + h / 2 + 0.5);
     c.restore();
   }
 
-  R.glass = { ACC, HOT, MID, DEEP, EDGE, GLASS, TEXT, DIM, CORAL, NOTE, MONO, rgba, stepped, steppedPath, chrome, textW, typed, wrapRows, ringPts, pen, chip, chipW, CHIP_H: 23 };
+  R.glass = { ACC, HOT, MID, DEEP, EDGE, PEN_EDGE, GLASS, TEXT, DIM, CORAL, NOTE, MONO, rgba, stepped, steppedPath, chrome, textW, typed, wrapRows, ringPts, pen, chip, chipW, CHIP_H: 23 };
 })();

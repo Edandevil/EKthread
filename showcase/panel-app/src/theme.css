@@ -2,6 +2,12 @@
    Raw tokens are HSL triplets, consumed as hsl(var(--x)) exactly like the vanilla scopes
    (onboarding.css :root, desktop.html :root); the @theme mapping makes them Tailwind colors. */
 @import "tailwindcss";
+/* Explicit scan roots: auto-detection stopped at this directory's boundary and missed src/ui
+   (that's how the quit dialog lost its fixed/z-50 classes and rendered under the window). */
+@source "./";
+@source "../orvix";
+@source "../onboarding";
+@source "../panel";
 
 @font-face { font-family: "Doto"; src: url("../../onboarding/fonts/doto.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
 @font-face {

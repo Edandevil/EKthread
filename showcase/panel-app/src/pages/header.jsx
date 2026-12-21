@@ -6,10 +6,8 @@ import { Button } from '@/ui/button.jsx';
 import * as S from '@/lib/store.js';
 import { Orvix } from '@/Orvix.jsx';
 import { Ico, WINSVG } from '@/lib/icons.jsx';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/ui/dialog.jsx';
 
-// The pointerdown that decided the two-step quit just happened (the re-render that follows swaps
-// the button under the mouse, so a node-local flag would die with it — a module timestamp lives).
-let quitDown = 0;
 
 const FRESH = 6000;
 
@@ -41,6 +39,7 @@ export function Header({ s, tab }) {
 
   // The header's Orvix: your look, reacting to what's going on (wave on look changes, a quip line).
   const [quip, setQuip] = useState(null);
+  const [quitAsk, setQuitAsk] = useState(false);
   const seen = useRef({ look: null, update: null, quipTimer: 0 });
   const avatarRef = useRef(null);
   useEffect(() => {
@@ -118,22 +117,8 @@ export function Header({ s, tab }) {
                   aria-pressed={String(!!u.full)} aria-label={u.full ? 'Return to compact size' : 'View in full size'}
                   title={u.full ? 'Return to compact size' : 'View in full size'}
                   onClick={() => { u.full = !u.full; S.refresh(); }}><Ico m={u.full ? WINSVG.restore : WINSVG.max} /></Button>
-                {/* The ✕ asks first — decided on pointerdown, because the disarm re-render would otherwise
-                    swap the pill under the mouse and the second click would never land: pressed once, the ✕
-                    becomes a red Quit pill for 4 s (Esc or an outside click cancels); pressed again, it quits.
-                    The click that follows each pointerdown is swallowed by the __pd flag (keyboard Enter
-                    reaches the click alone). */}
-                {u.arm === 'win-quit' ? (
-                  <Button variant="destructive" size="sm" className="winbtn-armed" data-k="win-quit"
-                    aria-pressed="true" aria-label="Confirm: quit Orvix" title="Press again to quit"
-                    onPointerDown={(e) => { quitDown = Date.now(); S.disarm(); S.act('quit'); }}
-                    onClick={() => { if (Date.now() - quitDown < 600) return; S.act('quit'); }}>Quit</Button>
-                ) : (
-                  <Button variant="ghost" size="iconSm" className="winbtn winbtn-close" data-k="win-close"
-                    aria-label="Quit Orvix" title="Quit"
-                    onPointerDown={(e) => { quitDown = Date.now(); if (u.arm === 'win-quit') { S.disarm(); S.act('quit'); } else { S.disarm(); S.arm('win-quit'); } }}
-                    onClick={() => { if (Date.now() - quitDown < 600) return; S.arm('win-quit'); }}><Ico m={WINSVG.close} /></Button>
-                )}
+                <Button variant="ghost" size="iconSm" className="winbtn winbtn-close" data-k="win-close" aria-label="Quit Orvix" title="Quit"
+                  onClick={() => setQuitAsk(true)}><Ico m={WINSVG.close} /></Button>
               </div>
             ) : null}
             {!S.TAURI() ? (
@@ -150,6 +135,20 @@ export function Header({ s, tab }) {
         </p>
         <p className={`saying${quip ? ' on' : ''}`} aria-hidden="true">{quip}</p>
       </div>
+      {/* The close confirm: a real dialog, so the decision is explicit. Quitting takes the whole
+          app with the panel (tray, overlays, sidecar) — Cancel keeps it running. */}
+      <Dialog open={quitAsk} onOpenChange={setQuitAsk}>
+        <DialogContent className="w-[320px]" data-k="win-quit-dialog">
+          <DialogHeader>
+            <DialogTitle>Quit Orvix?</DialogTitle>
+            <DialogDescription>This closes the panel and quits the whole app — the overlays and the tray go with it.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={() => setQuitAsk(false)}>Cancel</Button>
+            <Button variant="destructive" size="sm" onClick={() => { setQuitAsk(false); S.act('quit'); }}>Quit</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

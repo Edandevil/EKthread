@@ -13,6 +13,8 @@ function keys() {
   const KEY_CODE = /^(Key[A-Z]|Digit\d|F\d{1,2}|Space|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash)$/;
   const onEsc = (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
+    // A dialog (the quit confirm) owns Escape while it's open.
+    if (document.querySelector('[role="dialog"]')) return;
     const u = S.store.ui;
     if (S.disarm()) return;
     if (u.key) { S.closeKey(); return; }
@@ -49,7 +51,7 @@ function keys() {
     next?.click();
     if (next) next.focus();
   };
-  const disarmOnBlur = (e) => {
+  const disarmOnBlur = () => {
     // A click anywhere else puts an armed Confirm back — except the ✕ itself, which runs its
     // own two-step quit on pointerdown (the disarm's re-render would swap it under the mouse).
     if (e.target.closest?.('[data-k="win-quit"], [data-k="win-close"]')) return;

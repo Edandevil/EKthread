@@ -20,6 +20,7 @@ export const store = {
     pg: {}, per: {}, base: {}, mtab: 'facts', tabs: {}, q: '', bindShown: new Set(),
     hubView: null, taskTab: 'tasks', taskDetail: null, taskStep: 3, taskRole: 'single', taskRunning: true, side: true,
     learnTab: 'facts', lastSettings: 'model', askDraft: '', full: false, chat: {}, chatReplies: 0,
+    tdTab: 'review', rateForm: {},
   },
   open: null, // window animation state from Rust: { fromBottom } | { shutting } | { shut }
   note: null, // { text, bad, copy } banner

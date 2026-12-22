@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/ui/button.jsx';
 import { Group, Foot, TabRow, TabPanel, PagedList, Picks, Row, ToggleRow, SelectField, Armed, LinkBtn, KeyField } from '@/components.jsx';
-import { HUB_SVG, TASK_SVG, Ico } from '@/lib/icons.jsx';
+import { HUB_SVG, TASK_SVG, WINSVG, Ico } from '@/lib/icons.jsx';
 import { Orvix } from '@/Orvix.jsx';
 import * as S from '@/lib/store.js';
 
@@ -294,7 +294,7 @@ export const makeSteps = (doneUpTo, activeNum, activeLog = '00:12:38') => DEFAUL
 }));
 
 export const SAMPLE_TASKS = [
-  { id: 'mr-482', code: 'MR !482', by: 'Codexia Agent', ago: '12 min ago', title: 'E2E: Add multi-currency wallet top-up flow', src: 'codexia/wallet-topup', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:47:12', step: 3, steps: makeSteps(2, 3, '00:12:38') },
+  { id: 'mr-482', kind: 'USER STORY', desc: 'Review the wallet top-up flow end-to-end: compare the current self-evaluation with a previous one side-by-side on the admin edit page.', notes: ['Feature flag `quoteFile.isInternalNote` (default false); no migration (rolled out separately, per plan).', 'Vendors `reconcileInternalNoteFiles`: omit=keep, array=replace, []=clear; new files move from temp to `quotes/`.', 'Specs live in `docs/specs/wallet-topup/`'], code: 'MR !482', by: 'Codexia Agent', ago: '12 min ago', title: 'E2E: Add multi-currency wallet top-up flow', src: 'codexia/wallet-topup', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:47:12', step: 3, steps: makeSteps(2, 3, '00:12:38') },
   { id: 'mr-479', code: 'MR !479', by: 'Orvix Agent', ago: '28 min ago', title: 'Fix OAuth PKCE token refresh race on system wake', src: 'orvix/auth-refresh', dst: 'main', status: 'Needs review', tone: 'cyan', logged: '00:24:10', step: 2, steps: makeSteps(1, 2, '00:09:42') },
   { id: 'tsk-474', code: 'TSK #474', by: 'You', ago: '1 hr ago', title: 'Refine dark glassmorphism radial hub orbital interactions', src: 'ui/radial-hub', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:38:05', step: 4, steps: makeSteps(3, 4, '00:14:20') },
   { id: 'mr-471', code: 'MR !471', by: 'Codexia Agent', ago: '2 hr ago', title: 'Add exponential backoff to webhook delivery worker', src: 'codexia/webhook-retry', dst: 'release/2.4', status: 'Ready to merge', tone: 'green', logged: '01:02:18', step: 5, steps: makeSteps(4, 5, '00:18:10') },
@@ -355,6 +355,194 @@ export function TaskView({ s }) {
 }
 
 const RATE = S.RATE_NAMES;
+
+// Inline `code` in notes renders as a chip; the rest stays plain text.
+export function Txt({ text = '' }) {
+  const parts = String(text).split(/(`[^`]+`)/g).filter(Boolean);
+  return (
+    <>
+      {parts.map((p, i) => (p.startsWith('`') && p.endsWith('`')
+        ? <code key={i} className="note-code">{p.slice(1, -1)}</code>
+        : <span key={i}>{p}</span>))}
+    </>
+  );
+}
+
+// The header chip of the task detail: run badge, meta, id/kind pills, the title, the description
+// strip and — on the right — the clock and the status pill (the reference layout's top card).
+function TdHead({ t }) {
+  const u = S.store.ui;
+  return (
+    <div className="px td-head chip">
+      <Button variant="ghost" size="mini" className="td-back" data-k="td-back"
+        onClick={() => { u.taskDetail = null; S.refresh(); }}>← Tasks</Button>
+      <span className="run-badge"><Ico m={TASK_SVG.branch} /></span>
+      <div className="td-head-info">
+        <div className="tcard-meta">{t.code} • opened by <b>{t.by}</b> • {t.ago}</div>
+        <div className="td-head-title">{t.title}</div>
+        <div className="td-pills">
+          <span className="tpill idp">{t.id}</span>
+          {t.kind ? <span className="tpill branch">{t.kind} &gt;&gt;</span> : null}
+          <span className="tpill branch">{t.src}</span>
+          <span className="tarrow" aria-hidden="true">→</span>
+          <span className="tpill branch">{t.dst}</span>
+        </div>
+        {t.desc ? <div className="td-desc"><Txt text={t.desc} /></div> : null}
+      </div>
+      <div className="td-head-right right">
+        <div className="td-total">
+          <span className="td-cap">Time</span>
+          <span className="td-total-val">{t.logged ?? '00:47:12'}</span>
+        </div>
+        <span className={`tpill status ${t.tone}`}>{t.status}</span>
+      </div>
+    </div>
+  );
+}
+
+// The mid card: a generated summary of where the review stands (bullets with `code` chips),
+// the agent chat under it, and the ask bar.
+function SummaryCard({ s, t, activeStep }) {
+  const u = S.store.ui;
+  const chatName = (who) => (who === 'me' ? 'You' : s.name ?? 'Orvix');
+  const logLabel = activeStep.logLabel;
+  const msgs = (u.chat[t.id] ??= [{
+    who: 'ai',
+    text: `This is ${t.by}'s ${logLabel}, exactly as it arrived. Ask for a change — "explain the FX cache", "add an idempotency section", "cut it to the key points" — and I'll edit it in place.`,
+  }]);
+  const logRef = useRef(null);
+  useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; });
+  const input = useRef(null);
+  const send = () => {
+    const el = input.current;
+    if (!el) return;
+    const v = el.value.trim();
+    if (!v) { el.focus(); return; }
+    u.chat[t.id].push({ who: 'me', text: v.slice(0, 500) });
+    el.value = '';
+    S.refresh();
+    clearTimeout(send.t);
+    send.t = setTimeout(() => { u.chat[t.id].push({ who: 'ai', text: S.chatReplyFor(logLabel) }); S.refresh(); }, 650);
+  };
+  // Sections derived from the steps (done/active/pending), notes coming from the task data.
+  const all = t.steps ?? DEFAULT_STEPS;
+  const secs = [];
+  const done = all.filter((x) => x.state === 'done');
+  const open = all.filter((x) => x.state !== 'done' && x.state !== 'locked');
+  if (done.length) secs.push({ h: 'Completed', items: done.map((x) => `\`${x.logLabel}\` — ${x.sub}`) });
+  if (t.notes?.length) secs.push({ h: 'Implemented', items: t.notes });
+  secs.push({ h: 'Now in review', items: [`\`${logLabel}\` — rating required · the ask bar below sends follow-up changes`] });
+  if (open.length) secs.push({ h: 'Not done / notes', items: open.map((x) => `${x.label} — ${x.sub}`) });
+  return (
+    <div className="px td-card td-middle summary">
+      <div className="td-card-head">
+        <div>
+          <div className="sum-title">Summary — {t.code} <span className="sum-hl">{t.kind ? t.title.split(' > ').pop() : t.title}</span></div>
+          <div className="sum-sub">{logLabel}</div>
+        </div>
+      </div>
+      <div className="sum-body">
+        {secs.map((g) => (
+          <div className="sum-sec" key={g.h}>
+            <div className="sum-h">{g.h}</div>
+            <ul className="sum-list">
+              {g.items.map((it, i) => <li key={i}><Txt text={it} /></li>)}
+            </ul>
+          </div>
+        ))}
+        {msgs.length > 1 ? (
+          <div className="sum-chat" role="log" aria-live="polite" ref={logRef}>
+            {msgs.map((m, i) => (
+              <div className={`td-msg ${m.who}`} key={i}>
+                <span className="td-msg-who">{chatName(m.who)}</span>
+                <span className="td-msg-text"><Txt text={m.text} /></span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div className="td-ask">
+        <span className="td-ask-plus" data-k="td-attach" title="Add context from this step"
+          onClick={() => { input.current.value = `About "${logLabel}": `; input.current?.focus(); }}>+</span>
+        <input ref={input} className="td-ask-text" type="text" placeholder="Ask for follow-up changes…" aria-label="Ask for follow-up changes"
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } else if (e.key === 'Escape') e.stopPropagation(); }} />
+        <SelectField aria="Model for this ask" k="td-model" value="" first={s.model?.name ?? 'Model'} onChange={() => {}} optgroups={[]} />
+        <span className="td-ask-icon" data-k="td-mic" title="Talk instead — toggles voice control (⌃⌥)" onClick={() => S.act('voice')}><Ico m={HUB_SVG.snap} /></span>
+        <Button variant="default" size="iconSm" className="td-ask-send" data-k="td-ask-send" aria-label="Send"
+          onClick={send}><Ico m={HUB_SVG.send} /></Button>
+      </div>
+    </div>
+  );
+}
+
+// The right card's Review tab: rate the step and log the time, then submit.
+function RateForm({ activeStep, t }) {
+  const u = S.store.ui;
+  const key = `rf:${t.id}`;
+  const f = (u.rateForm[key] ??= { stars: 0, hover: 0, comment: '', timelog: '', min: 0 });
+  const ready = f.stars > 0 && f.comment.trim().length > 0 && f.min > 0;
+  const ai = () => {
+    f.timelog = `${f.stars}/5 for "${activeStep.logLabel}" — ${f.comment.trim()}${f.min ? ` Spent about ${f.min}m focused.` : ''} No open threads left.`;
+    S.refresh();
+  };
+  const submit = () => {
+    (u.chat[t.id] ??= []).push({ who: 'me', text: `Rating ★${f.stars} · ${f.min}m · ${f.comment.trim().slice(0, 160)}` });
+    u.chat[t.id].push({ who: 'ai', text: `Rating saved for **${activeStep.logLabel}**: ★${f.stars}, ${f.min}m logged. The timelog went to your timesheet.` });
+    u.rateForm[key] = { stars: 0, hover: 0, comment: '', timelog: '', min: 0 };
+    S.note('Rating and timelog submitted.');
+    S.refresh();
+  };
+  return (
+    <div className="rform">
+      <div className="rform-h">Rate and log your time</div>
+      <p className="rform-lead">Rate this user story, add a comment and generate a timelog for the time spent.</p>
+      <div className="rform-fld">
+        <div className="rform-lbl">Rating <span className="req">*</span></div>
+        <div className="stars" role="radiogroup" aria-label={`Rating for ${activeStep.logLabel}`}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button key={n} type="button" role="radio" aria-checked={String(f.stars >= n)} data-k={`star:${n}`}
+              className={`star${(f.hover || f.stars) >= n ? ' on' : ''}`}
+              onMouseEnter={() => { f.hover = n; S.refresh(); }}
+              onMouseLeave={() => { f.hover = 0; S.refresh(); }}
+              onClick={() => { f.stars = n; S.refresh(); }}><Ico m={TASK_SVG.star} /></button>
+          ))}
+          <span className="stars-hint" aria-hidden="true">{f.stars ? `★ ${f.stars}/5` : 'Select a rating'}</span>
+        </div>
+      </div>
+      <div className="rform-fld">
+        <div className="rform-lbl">Comment <span className="req">*</span></div>
+        <textarea className="rform-area" rows={3} maxLength={2500} value={f.comment}
+          placeholder="Share what worked well or what could be improved…"
+          onChange={(e) => { f.comment = e.target.value; S.refresh(); }} />
+        <div className="rform-hint"><span>Your comment is used to generate the timelog.</span><span className="mono">{f.comment.length}/2500</span></div>
+      </div>
+      <div className="rform-fld">
+        <div className="rform-lbl">Timelog <span className="req">*</span> <span className="ai-chip" data-k="rf-ai" title="Draft the timelog from your rating and comment" onClick={ai}><Ico m={WINSVG.refresh} /> AI</span></div>
+        <textarea className="rform-area short" rows={2} maxLength={2500} value={f.timelog}
+          placeholder="Timelog comment about the effort spent on this…"
+          onChange={(e) => { f.timelog = e.target.value; S.refresh(); }} />
+        <div className="rform-hint"><span>Tip: a rating and comment help the AI polish your timelog better.</span></div>
+      </div>
+      <div className="rform-fld">
+        <div className="rform-lbl">Time spent <span className="req">*</span></div>
+        <div className="time-chips" role="radiogroup" aria-label="Time spent">
+          {[5, 10, 15, 30, 45, 60].map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={String(f.min === m)} data-k={`time:${m}`}
+              className={`time-chip${f.min === m ? ' on' : ''}`}
+              onClick={() => { f.min = m; S.refresh(); }}>{m}m</button>
+          ))}
+        </div>
+      </div>
+      <div className="rform-foot">
+        <Button variant="ghost" size="sm" onClick={() => { u.rateForm[key] = { stars: 0, hover: 0, comment: '', timelog: '', min: 0 }; S.refresh(); }}>Cancel</Button>
+        <Button variant="default" size="sm" disabled={!ready} data-k="rf-submit" title={ready ? 'Submit the rating and timelog' : 'Pick a rating, write a comment and choose the time'}
+          onClick={submit}>✓ Submit</Button>
+      </div>
+    </div>
+  );
+}
+
+// The right card: Review (rate + log) | Orchestration (timer + per-step timelogs) | Preview (ratings matrix).
 function TaskDetail({ s, t }) {
   const u = S.store.ui;
   const steps = t.steps ?? DEFAULT_STEPS;
@@ -368,56 +556,10 @@ function TaskDetail({ s, t }) {
     g.items.push(x);
   }
   const shortStep = (lbl) => lbl.replace(/^\d+\.\s*/, '');
-  const chatMsgs = (u.chat[t.id] ??= [{
-    who: 'ai',
-    text: `This is ${t.by}'s ${activeStep.logLabel}, exactly as it arrived. Ask for a change — "explain the FX cache", "add an idempotency section", "cut it to the key points" — and I'll edit it in place.`,
-  }]);
-  const chatLabel = activeStep.logLabel;
-  u.chatLabel = chatLabel;
-  const send = (input) => {
-    S.sendChat(t.id, chatLabel, input.value);
-    input.value = '';
-    u.chatLabel = chatLabel;
-  };
-  const chatInput = useRef(null);
-  const logRef = useRef(null);
-  const stick = () => requestAnimationFrame(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; });
-  stick();
-
-  const chatName = (who) => (who === 'me' ? 'You' : s.name ?? 'Orvix');
+  const tab = ['review', 'orchestration', 'preview'].includes(u.tdTab) ? u.tdTab : 'review';
   return (
     <div className="td-wrap">
-      <div className="px td-head">
-        <Button variant="ghost" size="mini" className="td-back" data-k="td-back"
-          onClick={() => { u.taskDetail = null; S.refresh(); }}>← Tasks</Button>
-        <span className={`tcard-ico ${t.tone}`}><Ico m={TASK_SVG.branch} /></span>
-        <div className="td-head-info">
-          <div className="tcard-meta">{t.code} • opened by <b>{t.by}</b> • {t.ago}</div>
-          <div className="td-head-title">{t.title}</div>
-          <div className="tcard-pills">
-            <span className="tpill branch">{t.src}</span>
-            <span className="tarrow" aria-hidden="true">→</span>
-            <span className="tpill branch">{t.dst}</span>
-            <span className={`tpill status ${t.tone}`}>{t.status}</span>
-          </div>
-        </div>
-        <div className="td-head-right">
-          <div className="td-role-block">
-            <span className="td-cap">Reviewing as</span>
-            <div className="td-roles" role="radiogroup" aria-label="Reviewing as" data-k="td-roles">
-              {[['single', 'Single Dev'], ['api', 'API Dev'], ['fe', 'Frontend Dev']].map(([id, label]) => (
-                <button key={id} type="button" role="radio" aria-checked={String(u.taskRole === id)} data-k={`role-${id}`}
-                  className={`td-role${u.taskRole === id ? ' on' : ''}`}
-                  onClick={() => { u.taskRole = id; S.refresh(); }}>{label}</button>
-              ))}
-            </div>
-          </div>
-          <div className="td-total">
-            <span className="td-cap">Total logged</span>
-            <span className="td-total-val">{t.logged ?? '00:47:12'}</span>
-          </div>
-        </div>
-      </div>
+      <TdHead t={t} />
       <div className="td-grid">
         <aside className="px td-card td-left" aria-label="Review Progress">
           <div className="td-card-head">
@@ -450,100 +592,78 @@ function TaskDetail({ s, t }) {
             ))}
           </div>
         </aside>
-        <section className="px td-card td-middle" aria-label="Chat to edit">
-          <div className="td-card-head">
-            <span className="td-card-title">Chat to edit</span>
-            <span className="td-chat-cap">{chatLabel}</span>
-          </div>
-          <div className="td-chat-log" role="log" aria-live="polite" ref={logRef}>
-            {chatMsgs.map((m, i) => (
-              <div className={`td-msg ${m.who}`} key={i}>
-                <span className="td-msg-who">{chatName(m.who)}</span>
-                <span className="td-msg-text">{m.text}</span>
-              </div>
-            ))}
-          </div>
-          <div className="td-chat-form">
-            <input ref={chatInput} className="px td-chat-input" type="text" data-k="td-chat-input"
-              placeholder={`Ask to edit "${chatLabel}"…`} aria-label="Ask to edit this step"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault(); e.stopPropagation();
-                  const v = e.target.value.trim();
-                  if (!v) return;
-                  u.chat[t.id].push({ who: 'me', text: v.slice(0, 500) });
-                  S.refresh();
-                  chatInput.current.value = ''; chatInput.current?.focus();
-                  clearTimeout(send.t);
-                  send.t = setTimeout(() => { u.chat[t.id].push({ who: 'ai', text: S.chatReplyFor(chatLabel) }); S.refresh(); }, 650);
-                } else if (e.key === 'Escape') { e.stopPropagation(); e.target.blur(); }
-              }} />
-            <Button variant="dark" className="px td-chat-send" data-k="td-chat-send" aria-label="Send"
-              onClick={() => {
-                const input = chatInput.current || document.querySelector('[data-k="td-chat-input"]');
-                const v = input.value.trim();
-                if (!v) return;
-                u.chat[t.id].push({ who: 'me', text: v.slice(0, 500) });
-                input.value = '';
-                S.refresh();
-                setTimeout(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; });
-                clearTimeout(send.t);
-                send.t = setTimeout(() => { u.chat[t.id].push({ who: 'ai', text: S.chatReplyFor(chatLabel) }); S.refresh(); }, 650);
-              }}>Send</Button>
-          </div>
-        </section>
+        <SummaryCard s={s} t={t} activeStep={activeStep} />
         <aside className="td-right">
-          <div className="px td-card td-timelog">
-            <div className="td-card-head">
-              <span className="td-card-title wrap">Timelog · {chatLabel}</span>
-              <span className={`td-live-tag${u.taskRunning ? ' on' : ''}`}>
-                <span className="td-live-dot" aria-hidden="true" />
-                {u.taskRunning ? 'Running' : 'Paused'}
-              </span>
-            </div>
-            <div className="td-clock">{chatLabel === steps[0].logLabel ? (activeStep.logTime === '--:--:--' ? '00:00:00' : activeStep.logTime) : (activeStep.logTime === '--:--:--' ? '00:00:00' : activeStep.logTime)}</div>
-            <div className="td-time-btns">
-              <Button variant="dark" className="td-pause-btn" data-k="td-timer-toggle"
-                onClick={() => { u.taskRunning = !u.taskRunning; S.refresh(); }}>
-                <Ico m={u.taskRunning ? TASK_SVG.pause : TASK_SVG.play} />
-                {u.taskRunning ? 'Pause' : 'Resume'}
-              </Button>
-              <Button variant="ghost" className="td-manual-btn" data-k="td-manual"
-                onClick={() => S.note('Manual timelog entry will appear here.')}>+ Manual</Button>
-            </div>
-          </div>
-          <div className="px td-card">
-            <div className="td-card-head"><span className="td-card-title">Per-step Timelogs</span></div>
-            <ul className="td-log-list">
-              {steps.map((x) => (
-                <li key={x.num} className={`td-log-row${x.num === activeStep.num ? ' on' : ''}`}>
-                  {x.state === 'done' ? <Ico m={TASK_SVG.check} cls="td-lstat done" />
-                    : x.num === activeStep.num ? <Ico m={TASK_SVG.play} cls="td-lstat on" />
-                    : <span className="td-lstat idle" aria-hidden="true" />}
-                  <span className="td-lname" title={x.logLabel}>{x.logLabel}</span>
-                  <span className="td-ltime">{x.logTime}</span>
-                </li>
+          <div className="px td-card tabs-card">
+            <div className="td-card-tabs" role="tablist" aria-label="Task panels">
+              {[['review', 'Review'], ['orchestration', 'Orchestration'], ['preview', 'Preview']].map(([id, label]) => (
+                <button key={id} type="button" role="tab" data-k={`tdt-${id}`}
+                  aria-selected={String(tab === id)} tabIndex={tab === id ? 0 : -1}
+                  className={`td-tab${tab === id ? ' current' : ''}`}
+                  onClick={() => { u.tdTab = id; S.refresh(); }}>{label}</button>
               ))}
-            </ul>
-          </div>
-          <div className="px td-card">
-            <div className="td-rhead">
-              <span className="td-card-title">Rating requirements</span>
-              <span className="td-rsub">Viewing as <b>{RATE[u.taskRole] ?? 'Single Developer'}</b></span>
             </div>
-            <table className="td-table">
-              <thead><tr><th>Step</th><th>Single</th><th>API</th><th>FE</th></tr></thead>
-              <tbody>
-                {steps.map((x) => (
-                  <tr key={x.num} className={x.num === activeStep.num ? 'on' : ''}>
-                    <td className="td-tstep">{shortStep(x.label)}</td>
-                    <td className="td-tcol">{x.single ? <Ico m={TASK_SVG.star} cls="td-star" /> : <span className="td-dash">–</span>}</td>
-                    <td className="td-tcol">{x.api ? <Ico m={TASK_SVG.star} cls="td-star" /> : <span className="td-dash">–</span>}</td>
-                    <td className="td-tcol">{x.fe ? <Ico m={TASK_SVG.star} cls="td-star" /> : <span className="td-dash">–</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {tab === 'review' ? <RateForm activeStep={activeStep} t={t} /> : null}
+            {tab === 'orchestration' ? (
+              <div className="orch">
+                <div className="td-card-head">
+                  <span className="td-card-title wrap">Timelog · {activeStep.logLabel}</span>
+                  <span className={`td-live-tag${u.taskRunning ? ' on' : ''}`}>
+                    <span className="td-live-dot" aria-hidden="true" />
+                    {u.taskRunning ? 'Running' : 'Paused'}
+                  </span>
+                </div>
+                <div className="td-clock">{activeStep.logTime === '--:--:--' ? '00:00:00' : activeStep.logTime}</div>
+                <div className="td-time-btns">
+                  <Button variant="dark" className="td-pause-btn" data-k="td-timer-toggle"
+                    onClick={() => { u.taskRunning = !u.taskRunning; S.refresh(); }}>
+                    <Ico m={u.taskRunning ? TASK_SVG.pause : TASK_SVG.play} />
+                    {u.taskRunning ? 'Pause' : 'Resume'}
+                  </Button>
+                  <Button variant="ghost" className="td-manual-btn" data-k="td-manual"
+                    onClick={() => S.note('Manual timelog entry will appear here.')}>+ Manual</Button>
+                </div>
+                <div className="td-card-head"><span className="td-card-title">Per-step Timelogs</span></div>
+                <ul className="td-log-list">
+                  {steps.map((x) => (
+                    <li key={x.num} className={`td-log-row${x.num === activeStep.num ? ' on' : ''}`}>
+                      {x.state === 'done' ? <Ico m={TASK_SVG.check} cls="td-lstat done" />
+                        : x.num === activeStep.num ? <Ico m={TASK_SVG.play} cls="td-lstat on" />
+                        : <span className="td-lstat idle" aria-hidden="true" />}
+                      <span className="td-lname" title={x.logLabel}>{x.logLabel}</span>
+                      <span className="td-ltime">{x.logTime}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {tab === 'preview' ? (
+              <div className="previewr">
+                <div className="setting">
+                  <span>Reviewing as</span>
+                  <span className="td-roles" role="radiogroup" aria-label="Reviewing as" data-k="td-roles">
+                    {[['single', 'Single Dev'], ['api', 'API Dev'], ['fe', 'Frontend Dev']].map(([id, label]) => (
+                      <button key={id} type="button" role="radio" aria-checked={String(u.taskRole === id)} data-k={`role-${id}`}
+                        className={`td-role${u.taskRole === id ? ' on' : ''}`}
+                        onClick={() => { u.taskRole = id; S.refresh(); }}>{label}</button>
+                    ))}
+                  </span>
+                </div>
+                <table className="td-table">
+                  <thead><tr><th>Step</th><th>Single</th><th>API</th><th>FE</th></tr></thead>
+                  <tbody>
+                    {steps.map((x) => (
+                      <tr key={x.num} className={x.num === activeStep.num ? 'on' : ''}>
+                        <td className="td-tstep">{shortStep(x.label)}</td>
+                        <td className="td-tcol">{x.single ? <Ico m={TASK_SVG.star} cls="td-star" /> : <span className="td-dash">–</span>}</td>
+                        <td className="td-tcol">{x.api ? <Ico m={TASK_SVG.star} cls="td-star" /> : <span className="td-dash">–</span>}</td>
+                        <td className="td-tcol">{x.fe ? <Ico m={TASK_SVG.star} cls="td-star" /> : <span className="td-dash">–</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
           </div>
         </aside>
       </div>
@@ -553,6 +673,7 @@ function TaskDetail({ s, t }) {
 
 import { MeetingView, LearningView, DocsView } from '@/pages/hubviews.jsx';
 import { MicPicker, SpeakPicker } from '@/pages/hubviews.jsx';
+
 
 export function Home({ s }) {
   const u = S.store.ui;

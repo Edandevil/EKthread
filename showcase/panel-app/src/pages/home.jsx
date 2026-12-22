@@ -466,7 +466,7 @@ function SummaryCard({ s, t, activeStep }) {
           onClick={() => { input.current.value = `About "${logLabel}": `; input.current?.focus(); }}>+</span>
         <SelectField aria="Model for this ask" k="td-model" value="" first={s.model?.name ?? 'Model'} onChange={() => {}} optgroups={[]} />
         <span className="td-ask-icon" data-k="td-mic" title="Talk instead — toggles voice control (⌃⌥)" onClick={() => S.act('voice')}><Ico m={HUB_SVG.snap} /></span>
-        <Button variant="default" size="iconSm" className="td-ask-send" data-k="td-ask-send" aria-label="Send"
+        <Button variant="dark" size="iconSm" className="td-ask-send" data-k="td-ask-send" aria-label="Send"
           onClick={send}><Ico m={HUB_SVG.send} /></Button>
       </div>
     </div>

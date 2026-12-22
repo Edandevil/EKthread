@@ -294,7 +294,7 @@ export const makeSteps = (doneUpTo, activeNum, activeLog = '00:12:38') => DEFAUL
 }));
 
 export const SAMPLE_TASKS = [
-  { id: 'mr-482', kind: 'USER STORY', desc: 'Review the wallet top-up flow end-to-end: compare the current self-evaluation with a previous one side-by-side on the admin edit page.', notes: ['Feature flag `quoteFile.isInternalNote` (default false); no migration (rolled out separately, per plan).', 'Vendors `reconcileInternalNoteFiles`: omit=keep, array=replace, []=clear; new files move from temp to `quotes/`.', 'Specs live in `docs/specs/wallet-topup/`'], code: 'MR !482', by: 'Codexia Agent', ago: '12 min ago', title: 'E2E: Add multi-currency wallet top-up flow', src: 'codexia/wallet-topup', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:47:12', step: 3, steps: makeSteps(2, 3, '00:12:38') },
+  { id: 'mr-482', kind: 'USER STORY', summaryTitle: 'Quote internal-note files (backend)', desc: 'Compare current self-evaluation with a previous evaluation side-by-side on the admin edit page', notes: [{"h":"Implemented","items":["`QuoteFile.isInternalNote` **(default false)**. No migration (rolled out separately, per plan).","DTOs `internalNoteFiles` (draft + final): array, max 10, unique fileName, extension check; url never read.","Vendors `VendorRfqsService.reconcileInternalNoteFiles`: omit=keep, array=replace, []=clear; new files moved from temp to `quotes/{rfqNumber}`; dropped files removed from S3 best-effort after commit (logged).","`deleteQuotePart`: collects internal files for part + descendants, best-effort S3 cleanup after delete.","Specs: `docs/specs/quote-internal-note-files/`."]},{"h":"Tests","items":["New: internal-note-file.dto.spec, vendor-rfqs.service.internal-note-files.spec, common/internal-note-guards.spec, quote-part-serializer-internal-files.spec; updated app.controller.spec, quote.repository.spec, vendor-rfqs.service.spec (deleteQuotePart mocks).","Full baseline (once): only failures were 2 deleteQuotePart tests (fixed) + ai-pilot suites (P3, missing zod/ai deps, pre-existing).","Scoped runs green; coverage on touched new files 100% (app.controller, guard, filter), dto/serializer >80%.","Lint: touched files clean (only 3 pre-existing warnings in untouched files)."]},{"h":"Not done / notes","items":["Frontend items out of scope. `quote.repository.ts`/`vendor-rfqs.service.ts` file-level coverage not measured (huge files); new methods covered by specs.","Steering docs absent in repo `docs/prompt/steering`","parts-files tree builder reads PartFile (not quote_files), so no change needed; internal files blocked at the listeners that copy quote files into part files.","DB column must exist before deploy."]}], code: 'MR !482', by: 'Codexia Agent', ago: '12 min ago', title: 'E2E: Add multi-currency wallet top-up flow', src: 'codexia/wallet-topup', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:47:12', step: 3, steps: makeSteps(2, 3, '00:12:38') },
   { id: 'mr-479', code: 'MR !479', by: 'Orvix Agent', ago: '28 min ago', title: 'Fix OAuth PKCE token refresh race on system wake', src: 'orvix/auth-refresh', dst: 'main', status: 'Needs review', tone: 'cyan', logged: '00:24:10', step: 2, steps: makeSteps(1, 2, '00:09:42') },
   { id: 'tsk-474', code: 'TSK #474', by: 'You', ago: '1 hr ago', title: 'Refine dark glassmorphism radial hub orbital interactions', src: 'ui/radial-hub', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:38:05', step: 4, steps: makeSteps(3, 4, '00:14:20') },
   { id: 'mr-471', code: 'MR !471', by: 'Codexia Agent', ago: '2 hr ago', title: 'Add exponential backoff to webhook delivery worker', src: 'codexia/webhook-retry', dst: 'release/2.4', status: 'Ready to merge', tone: 'green', logged: '01:02:18', step: 5, steps: makeSteps(4, 5, '00:18:10') },
@@ -422,20 +422,26 @@ function SummaryCard({ s, t, activeStep }) {
     clearTimeout(send.t);
     send.t = setTimeout(() => { u.chat[t.id].push({ who: 'ai', text: S.chatReplyFor(logLabel) }); S.refresh(); }, 650);
   };
-  // Sections derived from the steps (done/active/pending), notes coming from the task data.
+  // Sections: a task carries ready-made Figma notes (sections) when present; otherwise derive
+  // them from the step states.
   const all = t.steps ?? DEFAULT_STEPS;
-  const secs = [];
-  const done = all.filter((x) => x.state === 'done');
-  const open = all.filter((x) => x.state !== 'done' && x.state !== 'locked');
-  if (done.length) secs.push({ h: 'Completed', items: done.map((x) => `\`${x.logLabel}\` — ${x.sub}`) });
-  if (t.notes?.length) secs.push({ h: 'Implemented', items: t.notes });
-  secs.push({ h: 'Now in review', items: [`\`${logLabel}\` — rating required · the ask bar below sends follow-up changes`] });
-  if (open.length) secs.push({ h: 'Not done / notes', items: open.map((x) => `${x.label} — ${x.sub}`) });
+  let secs = [];
+  if (Array.isArray(t.notes) && t.notes.length && typeof t.notes[0] === 'object') {
+    secs = t.notes; // { h, items } sections, straight from the reference content
+  }
+  if (!secs.length) {
+    const done = all.filter((x) => x.state === 'done');
+    const open = all.filter((x) => x.state !== 'done' && x.state !== 'locked');
+    if (done.length) secs.push({ h: 'Completed', items: done.map((x) => `\`${x.logLabel}\` — ${x.sub}`) });
+    if (t.notes?.length) secs.push({ h: 'Implemented', items: t.notes });
+    secs.push({ h: 'Now in review', items: [`\`${logLabel}\` — rating required · the ask bar below sends follow-up changes`] });
+    if (open.length) secs.push({ h: 'Not done / notes', items: open.map((x) => `${x.label} — ${x.sub}`) });
+  }
   return (
     <div className="px td-card td-middle summary">
       <div className="td-card-head">
         <div>
-          <div className="sum-title">Summary — {t.code} <span className="sum-hl">{t.kind ? t.title.split(' > ').pop() : t.title}</span></div>
+          <div className="sum-title">Summary — {t.summaryTitle ?? t.code}</div>
           <div className="sum-sub">{logLabel}</div>
         </div>
       </div>

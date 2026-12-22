@@ -90,3 +90,16 @@
 .td-wrap .rform-foot button[data-k="rf-submit"] { background: #14b8a6; border: 0; color: #ffffff; }
 .td-wrap .rform-foot button[data-k="rf-submit"]:hover { background: #0ea37f; }
 .td-wrap .rform-foot button[data-k="rf-submit"]:disabled { background: #d9f2ea; color: #8fdcbf; }
+/* ---------- user story detail (opened from the USER STORY >> pill) ---------- */
+.td-wrap.story .story-head { border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; align-items: center; gap: 12px; }
+.td-wrap .story-meta { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.td-wrap .story-meta .tpill.status { background: var(--ok-soft); border-color: var(--ok-line); color: hsl(var(--success)); font: 600 10px/16px "IBM Plex Sans", var(--sans); border-radius: 999px; padding: 2px 8px; }
+.td-wrap .story-when { font: 400 12px/16px "IBM Plex Sans", var(--sans); color: var(--ink-3); }
+.td-wrap .story-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.td-wrap .story-main { padding: 20px; display: grid; gap: 10px; align-content: start; }
+.td-wrap .story-intro { margin: 0; font: 400 14px/22px "IBM Plex Sans", var(--sans); color: var(--ink-2); white-space: pre-line; }
+.td-wrap .td-card-head.with-gap { margin-top: 8px; }
+.td-wrap .story-criteria { display: grid; gap: 14px; }
+.td-wrap .story-crit { border-left: 2px solid var(--line); padding: 2px 0 2px 14px; }
+.td-wrap .tpill.branch.clickable { cursor: pointer; transition: border-color .14s var(--ease), color .14s var(--ease); }
+.td-wrap .tpill.branch.clickable:hover { border-color: hsl(var(--primary)); color: hsl(var(--primary)); }

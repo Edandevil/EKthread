@@ -293,8 +293,66 @@ export const makeSteps = (doneUpTo, activeNum, activeLog = '00:12:38') => DEFAUL
   logTime: x.num < activeNum ? x.logTime : x.num === activeNum ? activeLog : '--:--:--',
 }));
 
+// The user story behind the task: the whole spec, rendered as the reference's story detail.
+export const USER_STORY = {
+  crumb: ['TASK', 'Miscellaneous Tasks', 'Sprint 11', 'Code Refactor and API Deployment'],
+  state: 'Closed', when: 'Issue created 4 months ago', by: 'Manish dahal',
+  title: 'API and Backend Deployment',
+  intro: 'As a backend developer,\nI want to include tasks related to deployment discussions, and execution,\nso that the API and backend deployment is smooth, efficient, and aligned with best practices.',
+  criteria: [
+    { h: '1. Deployment Strategy and Planning', items: [
+      'Collaborate with stakeholders to define deployment strategies, including blue-green deployments or rolling updates.',
+      'Research deployment best practices, including zero-downtime deployment and rollback mechanisms.',
+      'Document deployment strategies, tools, and configurations to ensure clarity and consistency.',
+    ] },
+    { h: '2. CI/CD Pipeline Setup and Optimization', items: [
+      'Work with DevOps to set up CI/CD pipelines for automated builds, testing, and deployments.',
+      'Optimize the pipeline for performance, ensuring minimal deployment time and robust error handling.',
+      'Document the CI/CD process, including triggers, stages, and rollback procedures.',
+    ] },
+    { h: '3. Infrastructure and Environment Configuration', items: [
+      'Define and configure infrastructure requirements, including server setup, load balancers, and database connections.',
+      'Ensure consistency across development, staging, and production environments.',
+      'Document infrastructure configurations, including environment variables and secret management.',
+    ] },
+    { h: '4. Monitoring and Alerting Setup', items: [
+      'Research and implement monitoring tools to track API performance and availability post-deployment (e.g., Prometheus, ELK Stack).',
+      'Set up alerting mechanisms for critical metrics like response times, error rates, and resource utilization.',
+      'Document monitoring and alerting configurations for team reference and ongoing maintenance.',
+    ] },
+    { h: '5. Security and Compliance Checks', items: [
+      'Implement security measures, including SSL/TLS certificates, API gateways, and firewall rules.',
+      'Conduct compliance checks to ensure adherence to data protection and security regulations.',
+      'Document security and compliance configurations and processes for audit readiness.',
+    ] },
+    { h: '6. Performance and Load Testing', items: [
+      'Conduct performance and load testing to ensure the API can handle expected traffic and scale accordingly.',
+      'Optimize deployment configurations based on load testing results to improve performance.',
+      'Document load testing procedures, results, and any optimizations made.',
+    ] },
+    { h: '7. Rollback and Recovery Procedures', items: [
+      'Define and implement rollback strategies to quickly revert deployments in case of issues.',
+      'Document rollback procedures, including automated and manual recovery steps.',
+      'Test rollback mechanisms regularly to ensure reliability during critical incidents.',
+    ] },
+    { h: '8. Knowledge Sharing and Documentation', items: [
+      'Document deployment processes, tools, and configurations for team accessibility.',
+      'Create shared resources like deployment guides, checklists, and playbooks.',
+      'Conduct knowledge-sharing sessions or demos to align the team on deployment strategies and best practices.',
+    ] },
+    { h: '9. Task Tracking and Updates', items: [
+      'Break down deployment tasks into actionable items in tracking tools like Jira or Trello.',
+      'Provide regular updates on deployment progress, status, and blockers during standups.',
+    ] },
+    { h: '10. Collaboration Across Teams', items: [
+      'Engage in discussions with DevOps, QA, and frontend teams to ensure seamless deployment processes.',
+      'Collaborate on setting up staging environments, deployment schedules, and contingency plans.',
+    ] },
+  ],
+};
+
 export const SAMPLE_TASKS = [
-  { id: 'mr-482', kind: 'USER STORY', summaryTitle: 'Quote internal-note files (backend)', desc: 'Compare current self-evaluation with a previous evaluation side-by-side on the admin edit page', notes: [{"h":"Implemented","items":["`QuoteFile.isInternalNote` **(default false)**. No migration (rolled out separately, per plan).","DTOs `internalNoteFiles` (draft + final): array, max 10, unique fileName, extension check; url never read.","Vendors `VendorRfqsService.reconcileInternalNoteFiles`: omit=keep, array=replace, []=clear; new files moved from temp to `quotes/{rfqNumber}`; dropped files removed from S3 best-effort after commit (logged).","`deleteQuotePart`: collects internal files for part + descendants, best-effort S3 cleanup after delete.","Specs: `docs/specs/quote-internal-note-files/`."]},{"h":"Tests","items":["New: internal-note-file.dto.spec, vendor-rfqs.service.internal-note-files.spec, common/internal-note-guards.spec, quote-part-serializer-internal-files.spec; updated app.controller.spec, quote.repository.spec, vendor-rfqs.service.spec (deleteQuotePart mocks).","Full baseline (once): only failures were 2 deleteQuotePart tests (fixed) + ai-pilot suites (P3, missing zod/ai deps, pre-existing).","Scoped runs green; coverage on touched new files 100% (app.controller, guard, filter), dto/serializer >80%.","Lint: touched files clean (only 3 pre-existing warnings in untouched files)."]},{"h":"Not done / notes","items":["Frontend items out of scope. `quote.repository.ts`/`vendor-rfqs.service.ts` file-level coverage not measured (huge files); new methods covered by specs.","Steering docs absent in repo `docs/prompt/steering`","parts-files tree builder reads PartFile (not quote_files), so no change needed; internal files blocked at the listeners that copy quote files into part files.","DB column must exist before deploy."]}], code: 'MR !482', by: 'Codexia Agent', ago: '12 min ago', title: 'E2E: Add multi-currency wallet top-up flow', src: 'codexia/wallet-topup', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:47:12', step: 3, steps: makeSteps(2, 3, '00:12:38') },
+  { id: 'mr-482', kind: 'USER STORY', summaryTitle: 'Quote internal-note files (backend)', desc: 'Compare current self-evaluation with a previous evaluation side-by-side on the admin edit page', notes: [{"h":"Implemented","items":["`QuoteFile.isInternalNote` **(default false)**. No migration (rolled out separately, per plan).","DTOs `internalNoteFiles` (draft + final): array, max 10, unique fileName, extension check; url never read.","Vendors `VendorRfqsService.reconcileInternalNoteFiles`: omit=keep, array=replace, []=clear; new files moved from temp to `quotes/{rfqNumber}`; dropped files removed from S3 best-effort after commit (logged).","`deleteQuotePart`: collects internal files for part + descendants, best-effort S3 cleanup after delete.","Specs: `docs/specs/quote-internal-note-files/`."]},{"h":"Tests","items":["New: internal-note-file.dto.spec, vendor-rfqs.service.internal-note-files.spec, common/internal-note-guards.spec, quote-part-serializer-internal-files.spec; updated app.controller.spec, quote.repository.spec, vendor-rfqs.service.spec (deleteQuotePart mocks).","Full baseline (once): only failures were 2 deleteQuotePart tests (fixed) + ai-pilot suites (P3, missing zod/ai deps, pre-existing).","Scoped runs green; coverage on touched new files 100% (app.controller, guard, filter), dto/serializer >80%.","Lint: touched files clean (only 3 pre-existing warnings in untouched files)."]},{"h":"Not done / notes","items":["Frontend items out of scope. `quote.repository.ts`/`vendor-rfqs.service.ts` file-level coverage not measured (huge files); new methods covered by specs.","Steering docs absent in repo `docs/prompt/steering`","parts-files tree builder reads PartFile (not quote_files), so no change needed; internal files blocked at the listeners that copy quote files into part files.","DB column must exist before deploy."]}], story: USER_STORY, code: 'MR !482', by: 'Codexia Agent', ago: '12 min ago', title: 'E2E: Add multi-currency wallet top-up flow', src: 'codexia/wallet-topup', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:47:12', step: 3, steps: makeSteps(2, 3, '00:12:38') },
   { id: 'mr-479', code: 'MR !479', by: 'Orvix Agent', ago: '28 min ago', title: 'Fix OAuth PKCE token refresh race on system wake', src: 'orvix/auth-refresh', dst: 'main', status: 'Needs review', tone: 'cyan', logged: '00:24:10', step: 2, steps: makeSteps(1, 2, '00:09:42') },
   { id: 'tsk-474', code: 'TSK #474', by: 'You', ago: '1 hr ago', title: 'Refine dark glassmorphism radial hub orbital interactions', src: 'ui/radial-hub', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:38:05', step: 4, steps: makeSteps(3, 4, '00:14:20') },
   { id: 'mr-471', code: 'MR !471', by: 'Codexia Agent', ago: '2 hr ago', title: 'Add exponential backoff to webhook delivery worker', src: 'codexia/webhook-retry', dst: 'release/2.4', status: 'Ready to merge', tone: 'green', logged: '01:02:18', step: 5, steps: makeSteps(4, 5, '00:18:10') },
@@ -383,7 +441,12 @@ function TdHead({ t }) {
         <div className="td-meta">
           <span className="run-id">{t.code}</span>
           <span className="tpill idp">#{t.id}</span>
-          {t.kind ? <span className="tpill branch">{t.kind} &gt;&gt;</span> : null}
+          {t.kind ? (
+            t.story
+              ? <button type="button" className="tpill branch clickable" data-k="td-story" title="Open the user story"
+                  onClick={() => { u.hubView = 'userstory'; S.refresh(); }}>{t.kind} &gt;&gt;</button>
+              : <span className="tpill branch">{t.kind} &gt;&gt;</span>
+          ) : null}
           <span className="tpill soft">{t.src}</span>
           <span className="tpill soft">{t.dst}</span>
         </div>
@@ -682,6 +745,54 @@ function TaskDetail({ s, t }) {
   );
 }
 
+
+// The User Story page: opened from the task chip's "USER STORY >>" pill.
+export function UserStoryView({ s, t }) {
+  const u = S.store.ui;
+  const story = t?.story ?? USER_STORY;
+  return (
+    <div className="td-wrap story">
+      <div className="px td-head chip story-head">
+        <Button variant="ghost" size="mini" className="td-back" data-k="story-back"
+          onClick={() => { u.hubView = 'task'; S.refresh(); }}>← Back to task</Button>
+        <span className="run-badge"><img src="orvix-logo.png" alt="" aria-hidden="true" /></span>
+        <div className="td-head-info">
+          <div className="td-meta">
+            {story.crumb.map((c, i) => (
+              <React.Fragment key={i}>
+                {i > 0 ? <span className="tarrow" aria-hidden="true">→</span> : null}
+                <span className={i === story.crumb.length - 1 ? 'run-id' : 'tpill branch'}>{c}</span>
+              </React.Fragment>
+            ))}
+          </div>
+          <div className="td-head-title">{story.title}</div>
+          <div className="story-meta">
+            <span className={`tpill status ${story.state === 'Closed' ? 'green' : 'amber'}`}>{story.state}</span>
+            <span className="story-when">{story.when} by <b>{story.by}</b></span>
+          </div>
+        </div>
+      </div>
+      <div className="td-grid story-grid">
+        <div className="px td-card story-main">
+          <div className="td-card-head"><span className="td-card-title">As a — I want — So that</span></div>
+          <p className="story-intro"><Txt text={story.intro} /></p>
+          <div className="td-card-head with-gap"><span className="td-card-title">Acceptance Criteria</span></div>
+          <div className="story-criteria">
+            {story.criteria.map((g) => (
+              <div className="story-crit" key={g.h}>
+                <div className="sum-h">{g.h}</div>
+                <ul className="sum-list">
+                  {g.items.map((it, i) => <li key={i}>{it}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 import { MeetingView, LearningView, DocsView } from '@/pages/hubviews.jsx';
 import { MicPicker, SpeakPicker } from '@/pages/hubviews.jsx';
 
@@ -690,6 +801,11 @@ export function Home({ s }) {
   const u = S.store.ui;
   if (u.hubView === 'message') return <MessageView s={s} />;
   if (u.hubView === 'task') return <TaskView s={s} />;
+  if (u.hubView === 'userstory') {
+    const tasks = s.tasks?.length ? s.tasks : SAMPLE_TASKS;
+    const t = tasks.find((x) => x.id === S.store.ui.taskDetail) ?? tasks[0];
+    return <UserStoryView s={s} t={t} />;
+  }
   if (u.hubView === 'meeting') return <MeetingView s={s} />;
   if (u.hubView === 'learning') return <LearningView s={s} />;
   if (u.hubView === 'docs') return <DocsView s={s} />;

@@ -74,3 +74,19 @@
 .td-wrap .rform-hint { font: 400 12px/16px "IBM Plex Sans", var(--sans); color: #737373; }
 .td-wrap .time-chip { border-radius: 6px; background: #f4f4f5; border-color: #e5e7eb; color: #404040; font: 400 14px/18px "IBM Plex Sans", var(--sans); }
 .td-wrap .time-chip.on { background: #c7d2fe; border-color: #a5b4fc; color: #312e81; font-weight: 500; }
+
+/* reference proportions: the whole design frame is 1920×911 — the rail is 450, sidebar 272 */
+.td-wrap { padding: 0 16px; }
+.td-wrap .td-grid { grid-template-columns: 272px minmax(0, 1fr) 450px; gap: 16px; align-items: stretch; }
+.td-wrap .td-head.chip { margin-bottom: 16px; }
+.td-wrap .td-ask { flex-direction: column; gap: 8px; padding: 8px 12px; }
+.td-ask-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.td-ask-cluster { display: flex; align-items: center; gap: 8px; }
+.td-wrap .td-ask select { font: 400 12px/16px "IBM Plex Sans", var(--sans); }
+
+/* final pass: the ask-bar cluster sits right, the submit is the reference green */
+.td-wrap .td-ask-actions { justify-content: flex-end; gap: 8px; }
+.td-wrap .td-ask-cluster { gap: 10px; }
+.td-wrap .rform-foot button[data-k="rf-submit"] { background: #14b8a6; border: 0; color: #ffffff; }
+.td-wrap .rform-foot button[data-k="rf-submit"]:hover { background: #0ea37f; }
+.td-wrap .rform-foot button[data-k="rf-submit"]:disabled { background: #d9f2ea; color: #8fdcbf; }

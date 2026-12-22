@@ -468,12 +468,16 @@ function SummaryCard({ s, t, activeStep }) {
       <div className="td-ask">
         <input ref={input} className="td-ask-text" type="text" placeholder="Ask for follow-up changes…" aria-label="Ask for follow-up changes"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } else if (e.key === 'Escape') e.stopPropagation(); }} />
-        <span className="td-ask-plus" data-k="td-attach" title="Insert this step's context"
-          onClick={() => { input.current.value = `About "${logLabel}": `; input.current?.focus(); }}>+</span>
-        <SelectField aria="Model for this ask" k="td-model" value="" first={s.model?.name ?? 'Model'} onChange={() => {}} optgroups={[]} />
-        <span className="td-ask-icon" data-k="td-mic" title="Talk instead — toggles voice control (⌃⌥)" onClick={() => S.act('voice')}><Ico m={HUB_SVG.snap} /></span>
-        <Button variant="dark" size="iconSm" className="td-ask-send" data-k="td-ask-send" aria-label="Send"
-          onClick={send}><Ico m={HUB_SVG.send} /></Button>
+        <div className="td-ask-actions">
+          <div className="td-ask-cluster">
+            <span className="td-ask-plus" data-k="td-attach" title="Insert this step's context"
+              onClick={() => { input.current.value = `About "${logLabel}": `; input.current?.focus(); }}>+</span>
+            <SelectField aria="Model for this ask" k="td-model" value="" first={s.model?.name ?? 'Model'} onChange={() => {}} optgroups={[]} />
+            <span className="td-ask-icon" data-k="td-mic" title="Talk instead — toggles voice control (⌃⌥)" onClick={() => S.act('voice')}><Ico m={HUB_SVG.snap} /></span>
+            <Button variant="dark" size="iconSm" className="td-ask-send" data-k="td-ask-send" aria-label="Send"
+              onClick={send}><Ico m={HUB_SVG.send} /></Button>
+          </div>
+        </div>
       </div>
     </div>
   );

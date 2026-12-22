@@ -90,7 +90,7 @@ export function show(name, focus = false) {
 }
 
 // Window resizing: compact 560, task detail 980, full 1920.
-const SIZES = { full: { width: 1920, height: 1080, full: true }, detail: { width: 980, height: 640, full: false }, compact: { width: 560, height: 560, full: false } };
+const SIZES = { full: { width: 1920, height: 1080, full: true }, td: { width: 1920, height: 911, full: false }, detail: { width: 980, height: 640, full: false }, compact: { width: 560, height: 560, full: false } };
 let panelSizeMode = 'compact';
 export const trackMode = (mode) => {
   if (mode === panelSizeMode) return;
@@ -98,7 +98,7 @@ export const trackMode = (mode) => {
   if (TAURI()) { const r = invoke('panel_resize', SIZES[mode]); r?.catch?.(() => {}); }
 };
 export const modeFor = (tab = store.tab, u = store.ui) =>
-  (u.full ? 'full' : u.hubView === 'task' && tab === 'home' && !!u.taskDetail ? 'detail' : 'compact');
+  (u.full ? 'full' : u.hubView === 'task' && tab === 'home' && !!u.taskDetail ? 'td' : 'compact');
 
 // ---- switching on and off. main.rs evals these as it shows the window and before it hides it.
 export function panelOpen(fromBottom = false) {

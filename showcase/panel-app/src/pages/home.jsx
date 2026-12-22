@@ -356,13 +356,15 @@ export function TaskView({ s }) {
 
 const RATE = S.RATE_NAMES;
 
-// Inline `code` in notes renders as a chip; the rest stays plain text.
+// Inline `code` and **bold** in notes render as chip / bold; the rest stays plain text.
 export function Txt({ text = '' }) {
-  const parts = String(text).split(/(`[^`]+`)/g).filter(Boolean);
+  const parts = String(text).split(/(`[^`]+`|\*\*[^*]+\*\*)/g).filter(Boolean);
   return (
     <>
       {parts.map((p, i) => (p.startsWith('`') && p.endsWith('`')
         ? <code key={i} className="note-code">{p.slice(1, -1)}</code>
+        : p.startsWith('**') && p.endsWith('**')
+        ? <b key={i}>{p.slice(2, -2)}</b>
         : <span key={i}>{p}</span>))}
     </>
   );
@@ -374,26 +376,22 @@ function TdHead({ t }) {
   const u = S.store.ui;
   return (
     <div className="px td-head chip">
-      <Button variant="ghost" size="mini" className="td-back" data-k="td-back"
-        onClick={() => { u.taskDetail = null; S.refresh(); }}>← Tasks</Button>
-      <span className="run-badge"><Ico m={TASK_SVG.branch} /></span>
+      <button type="button" className="td-back-link" data-k="td-back"
+        onClick={() => { u.taskDetail = null; S.refresh(); }}>← Tasks</button>
+      <span className="run-badge"><img src="orvix-logo.png" alt="" aria-hidden="true" /></span>
       <div className="td-head-info">
-        <div className="tcard-meta">{t.code} • opened by <b>{t.by}</b> • {t.ago}</div>
-        <div className="td-head-title">{t.title}</div>
-        <div className="td-pills">
-          <span className="tpill idp">{t.id}</span>
+        <div className="td-meta">
+          <span className="run-id">{t.code}</span>
+          <span className="tpill idp">#{t.id}</span>
           {t.kind ? <span className="tpill branch">{t.kind} &gt;&gt;</span> : null}
-          <span className="tpill branch">{t.src}</span>
-          <span className="tarrow" aria-hidden="true">→</span>
-          <span className="tpill branch">{t.dst}</span>
+          <span className="tpill soft">{t.src}</span>
+          <span className="tpill soft">{t.dst}</span>
         </div>
-        {t.desc ? <div className="td-desc"><Txt text={t.desc} /></div> : null}
+        <div className="td-head-title">{t.title}</div>
+        <div className="td-desc"><Txt text={t.desc ?? `Compare and rate this ${t.kind ? t.kind.toLowerCase() : 'task'} — ${t.src} → ${t.dst}, then log the time spent on the right.`} /></div>
       </div>
       <div className="td-head-right right">
-        <div className="td-total">
-          <span className="td-cap">Time</span>
-          <span className="td-total-val">{t.logged ?? '00:47:12'}</span>
-        </div>
+        <div className="td-time-row"><span className="td-cap">Time</span><span className="td-total-val">{t.logged ?? '00:47:12'}</span></div>
         <span className={`tpill status ${t.tone}`}>{t.status}</span>
       </div>
     </div>
@@ -462,10 +460,10 @@ function SummaryCard({ s, t, activeStep }) {
         ) : null}
       </div>
       <div className="td-ask">
-        <span className="td-ask-plus" data-k="td-attach" title="Add context from this step"
-          onClick={() => { input.current.value = `About "${logLabel}": `; input.current?.focus(); }}>+</span>
         <input ref={input} className="td-ask-text" type="text" placeholder="Ask for follow-up changes…" aria-label="Ask for follow-up changes"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } else if (e.key === 'Escape') e.stopPropagation(); }} />
+        <span className="td-ask-plus" data-k="td-attach" title="Insert this step's context"
+          onClick={() => { input.current.value = `About "${logLabel}": `; input.current?.focus(); }}>+</span>
         <SelectField aria="Model for this ask" k="td-model" value="" first={s.model?.name ?? 'Model'} onChange={() => {}} optgroups={[]} />
         <span className="td-ask-icon" data-k="td-mic" title="Talk instead — toggles voice control (⌃⌥)" onClick={() => S.act('voice')}><Ico m={HUB_SVG.snap} /></span>
         <Button variant="default" size="iconSm" className="td-ask-send" data-k="td-ask-send" aria-label="Send"
@@ -517,10 +515,13 @@ function RateForm({ activeStep, t }) {
         <div className="rform-hint"><span>Your comment is used to generate the timelog.</span><span className="mono">{f.comment.length}/2500</span></div>
       </div>
       <div className="rform-fld">
-        <div className="rform-lbl">Timelog <span className="req">*</span> <span className="ai-chip" data-k="rf-ai" title="Draft the timelog from your rating and comment" onClick={ai}><Ico m={WINSVG.refresh} /> AI</span></div>
-        <textarea className="rform-area short" rows={2} maxLength={2500} value={f.timelog}
-          placeholder="Timelog comment about the effort spent on this…"
-          onChange={(e) => { f.timelog = e.target.value; S.refresh(); }} />
+        <div className="rform-lbl">Timelog <span className="req">*</span></div>
+        <div className="rform-ta">
+          <textarea className="rform-area short" rows={2} maxLength={2500} value={f.timelog}
+            placeholder="Timelog comment about the effort spent on this…"
+            onChange={(e) => { f.timelog = e.target.value; S.refresh(); }} />
+          <span className="ai-chip" data-k="rf-ai" title="Draft the timelog from your rating and comment" onClick={ai}><Ico m={WINSVG.refresh} /> AI</span>
+        </div>
         <div className="rform-hint"><span>Tip: a rating and comment help the AI polish your timelog better.</span></div>
       </div>
       <div className="rform-fld">

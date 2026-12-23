@@ -47,6 +47,7 @@ export const act = (id, away = false) => { if (away) hidePanel(); send({ type: '
 export const invoke = (cmd, args) => (TAURI() ?? previewInvoke)?.(cmd, args);
 export const send = (msg) => { try { invoke('sidecar_send', { msg }); } catch {} };
 export const hidePanel = () => { try { invoke('panel_hide'); } catch {} };
+export const minimizePanel = () => { try { invoke('panel_minimize'); } catch {} };
 // The titlebar's sidebar toggle: only meaningful where the sidebar exists (settings pages).
 export const toggleSide = () => { store.ui.side = !store.ui.side; disarm(); emit(); };
 

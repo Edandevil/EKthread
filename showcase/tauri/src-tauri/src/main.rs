@@ -1,7 +1,7 @@
 // Menu-bar-only shell for the orvix. One transparent, always-on-top, click-through webview per
 // monitor; a Node sidecar (gg-agent) is the brain and owns the tray menu, settings and logins.
 // No Dock icon (LSUIElement + Accessory policy) and no taskbar entries on Windows/Linux.
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(target_os = "macos")]
 mod fullscreen;
@@ -47,6 +47,8 @@ static PANEL_CLOSING: AtomicBool = AtomicBool::new(false);
 const PANEL_SHUT_MS: u64 = 150;
 /// The panel sits above the icon (a taskbar at the bottom), so it opens from its bottom edge.
 static PANEL_FROM_BOTTOM: AtomicBool = AtomicBool::new(false);
+/// The panel is expanded to fill the screen: it behaves like a normal window (taskbar entry, no blur-hide).
+static PANEL_FULL: AtomicBool = AtomicBool::new(false);
 
 fn panel_open_js() -> String {
     format!("window.__panelOpen&&__panelOpen({})", PANEL_FROM_BOTTOM.load(Ordering::SeqCst))
@@ -595,6 +597,16 @@ fn panel_hide(app: AppHandle) {
     hide_panel(&app, "panel");
 }
 
+/// Expanded, the panel is a normal window: its titlebar minimise sends it to the taskbar.
+#[tauri::command]
+fn panel_minimize(app: AppHandle) {
+    let Some(w) = app.get_webview_window(PANEL_LABEL) else { return };
+    if w.is_minimized().unwrap_or(false) {
+        return;
+    }
+    let _ = w.minimize();
+}
+
 /// Resizes the panel window cleanly — either to the full usable screen area (`full: true`) or sized around the tray icon.
 #[tauri::command]
 fn panel_resize(app: AppHandle, width: f64, height: f64, full: Option<bool>) {
@@ -605,15 +617,21 @@ fn panel_resize(app: AppHandle, width: f64, height: f64, full: Option<bool>) {
             let s = m.scale_factor();
             let wa = m.work_area();
             let (ax, ay, aw, ah) = (wa.position.x as f64, wa.position.y as f64, wa.size.width as f64, wa.size.height as f64);
-            let margin = 8.0 * s;
-            let pw = (aw - 2.0 * margin).max(PANEL_W * s);
-            let ph = (ah - 2.0 * margin).max(PANEL_H * s);
-            set_panel_size(&w, pw, ph, s);
-            set_panel_position(&w, ax + margin, ay + margin, s);
+            // Fill the usable screen edge to edge (like a maximised window) and join the taskbar as a normal app.
+            PANEL_FULL.store(true, Ordering::SeqCst);
+            let _ = w.set_skip_taskbar(false);
+            let _ = w.set_minimizable(true);
+            let _ = w.set_always_on_top(false);
+            set_panel_size(&w, aw, ah, s);
+            set_panel_position(&w, ax, ay, s);
             let _ = w.set_focus();
         }
         return;
     }
+    PANEL_FULL.store(false, Ordering::SeqCst);
+    let _ = w.set_skip_taskbar(true);
+    let _ = w.set_minimizable(false);
+    let _ = w.set_always_on_top(true);
     let rect = app.tray_by_id("orvix").and_then(|t| t.rect().ok().flatten());
     let cw = if width.is_finite() { width.clamp(420.0, 1400.0) } else { PANEL_W };
     let ch = if height.is_finite() { height.clamp(420.0, 960.0) } else { PANEL_H };
@@ -814,8 +832,12 @@ fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
                     let app2 = app.clone();
                     w.on_window_event(move |e| {
                         if let tauri::WindowEvent::Focused(false) = e {
-                            *PANEL_BLURRED.lock().unwrap() = Some(Instant::now());
-                            hide_panel(&app2, "blur");
+                            // Expanded, the panel is a normal full-screen window: switching to another app
+                            // leaves it open in the taskbar instead of hiding it like the compact tray popup.
+                            if !PANEL_FULL.load(Ordering::SeqCst) {
+                                *PANEL_BLURRED.lock().unwrap() = Some(Instant::now());
+                                hide_panel(&app2, "blur");
+                            }
                         }
                     });
                     w
@@ -1989,7 +2011,7 @@ fn main() {
         .manage(HighlightChord(Mutex::new(vec!["control".into(), "command".into()])))
         .manage(VoiceModel(Mutex::new(None)))
         .manage(PermGuide(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, panel_hide, panel_resize, pick_folder, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
+        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, panel_hide, panel_minimize, panel_resize, pick_folder, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
         .on_menu_event(|app, e| match e.id.as_ref() {
             "quit" => app.exit(0),
             "restart" => spawn_sidecar(app),

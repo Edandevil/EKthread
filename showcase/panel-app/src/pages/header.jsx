@@ -100,8 +100,10 @@ export function Header({ s, tab }) {
                     title={u.side === false ? 'Show the settings sidebar' : 'Hide the settings sidebar'}
                     onClick={() => S.toggleSide()}><Ico m={WINSVG.side} /></Button>
                 ) : null}
-                <Button variant="ghost" size="iconSm" className="winbtn" data-k="win-min" aria-label="Hide to tray — reopen from the Orvix tray icon" title="Hide to tray"
-                  onClick={() => S.hidePanel()}><Ico m={WINSVG.min} /></Button>
+                <Button variant="ghost" size="iconSm" className="winbtn" data-k="win-min"
+                  aria-label={u.full ? 'Minimize' : 'Hide to tray — reopen from the Orvix tray icon'}
+                  title={u.full ? 'Minimize' : 'Hide to tray'}
+                  onClick={() => { if (u.full) S.minimizePanel(); else S.hidePanel(); }}><Ico m={WINSVG.min} /></Button>
                 <Button variant="ghost" size="iconSm" className="winbtn" data-k="win-full"
                   aria-pressed={String(!!u.full)} aria-label={u.full ? 'Return to compact size' : 'View in full size'}
                   title={u.full ? 'Return to compact size' : 'View in full size'}

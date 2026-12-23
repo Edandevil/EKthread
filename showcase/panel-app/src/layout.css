@@ -553,7 +553,8 @@
 
 /* ---------- Task Detail 3-Column Layout (Image 3 structure, empty center) ---------- */
 .frame.is-detail .head { padding: 6px var(--gut); }
-.pane.is-tdetail { padding: 10px 0 12px; gap: 0; overflow: hidden; }
+.frame.is-detail .body { padding: 0; }
+.pane.is-tdetail { padding: 0; margin-inline-end: 0; gap: 0; overflow: hidden; }
 .td-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .td-head {
   flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 13px;
@@ -723,8 +724,9 @@
 .frame.is-full .hub-ask { width: min(680px, 92%); margin-inline: auto; }
 .frame.is-full .pane:not(.is-orbit):not(.is-tdetail) { max-width: 980px; width: 100%; margin-inline: auto; }
 .frame.is-full .tlist { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
-.frame.is-full .td-grid { grid-template-columns: 248px minmax(0, 1fr) 280px; gap: 14px; }
-.frame.is-full .td-wrap { padding: 4px 6px; gap: 14px; }
+.frame.is-full .td-grid { grid-template-columns: 248px minmax(0, 1fr); gap: 14px; }
+.frame.is-full .td-wrap:not(.td-split) { padding: 4px 6px; gap: 14px; }
+.frame.is-full .td-main { padding: 10px 16px 12px; gap: 14px; }
 
 /* Arabic and Hebrew in a list (dir=auto on the text): the Arabic font first, for its own word spacing. */
 .item .text:dir(rtl) { font-family: "Orvix Arabic RTL", var(--mono); }

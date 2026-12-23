@@ -2,7 +2,12 @@
 // the five orbital views — Message, Task (with the task detail's three columns), Live / Meeting,
 // Learning and Doc / Note. The SVG is built with createElementNS-style DOM so its strokes render.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, Clock3, GitBranch, GitPullRequest, ListChecks } from 'lucide-react';
 import { Button } from '@/ui/button.jsx';
+import { Badge } from '@/ui/badge.jsx';
+import { Card } from '@/ui/card.jsx';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/ui/collapsible.jsx';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu.jsx';
 import { Group, Foot, TabRow, TabPanel, PagedList, Picks, Row, ToggleRow, SelectField, Armed, LinkBtn, KeyField } from '@/components.jsx';
 import { HUB_SVG, TASK_SVG, WINSVG, Ico } from '@/lib/icons.jsx';
 import { Orvix } from '@/Orvix.jsx';
@@ -293,6 +298,124 @@ export const makeSteps = (doneUpTo, activeNum, activeLog = '00:12:38') => DEFAUL
   logTime: x.num < activeNum ? x.logTime : x.num === activeNum ? activeLog : '--:--:--',
 }));
 
+// The Orchestration tab's checklist, with how long each step took.
+export const ORCHESTRATION_TREE = [
+  { label: 'Started', time: '00:00:42' },
+  { label: 'Generate stories', time: '00:01:35' },
+  { label: 'Save stories', time: '00:00:28' },
+  { label: 'Orchestrate stories', time: '00:14:22', children: [
+    { label: 'Auto research complete', time: '00:03:12' },
+    { label: 'Story verified', time: '00:01:08' },
+    { label: 'GitLab synced', time: '00:00:45' },
+    { label: 'Tasks created', time: '00:00:36' },
+    { label: 'QA refine me completed', time: '00:02:05' },
+    { label: 'API docs generated', time: '00:01:52' },
+    { label: 'Test cases generated', time: '00:02:18' },
+    { label: 'API test cases generated', time: '00:01:47' },
+  ] },
+  { label: 'API Task', time: '00:08:32', children: [
+    { label: 'Mark ready', time: '00:00:31' },
+    { label: 'Grill me', time: '00:02:14' },
+    { label: 'Planning', time: '00:02:40' },
+    { label: 'Coding', time: '00:03:07' },
+  ] },
+  { label: 'FRONTEND Task', time: '00:07:18', children: [
+    { label: 'Mark ready', time: '00:00:29' },
+    { label: 'Grill me', time: '00:01:58' },
+    { label: 'Planning', time: '00:02:21' },
+    { label: 'Coding', time: '00:02:30' },
+  ] },
+  { label: 'QA Task', time: '00:04:05', children: [
+    { label: 'Coding', time: '00:04:05' },
+  ] },
+  { label: 'Completed', time: '00:00:15' },
+];
+
+// 00:14:22 -> 14m 22s, 00:00:42 -> 42s: the duration as people read it.
+const formatDuration = (t) => {
+  const [h = 0, m = 0, s = 0] = String(t).split(':').map(Number);
+  const parts = [];
+  if (h) parts.push(`${h}h`);
+  if (m) parts.push(`${m}m`);
+  if (s || !parts.length) parts.push(`${s}s`);
+  return parts.join(' ');
+};
+
+function OrchestrationTree() {
+  const [closed, setClosed] = useState(() => new Set());
+  const toggle = (label) => setClosed((prev) => {
+    const next = new Set(prev);
+    if (next.has(label)) next.delete(label); else next.add(label);
+    return next;
+  });
+  const setAll = (openAll) => setClosed(openAll
+    ? new Set()
+    : new Set(ORCHESTRATION_TREE.filter((n) => n.children?.length).map((n) => n.label)));
+  return (
+    <div className="orch-tree">
+      <div className="orch-tree-head">
+        <span className="orch-tree-title">ORCHESTRATION</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="text" className="orch-tree-menu-trigger">
+              <Badge variant="secondary" className="orch-tree-pill">Completed</Badge>
+              <ChevronDown className="orch-tree-menu-chev" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setAll(true)}>Expand all</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setAll(false)}>Collapse all</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <div className="orch-tree-list">
+        {ORCHESTRATION_TREE.map((node) => {
+          if (!node.children?.length) {
+            return (
+              <div key={node.label} className="orch-node">
+                <CheckCircle2 className="orch-check" />
+                <span className="orch-label"><span className="orch-label-text">{node.label}</span></span>
+                <span className="orch-time" title={node.time}>{formatDuration(node.time)}</span>
+                <span className="orch-arrow-spacer" aria-hidden="true" />
+              </div>
+            );
+          }
+          const open = !closed.has(node.label);
+          return (
+            <Collapsible key={node.label} open={open} onOpenChange={() => toggle(node.label)} className={`orch-group${open ? ' open' : ''}`}>
+              <CollapsibleTrigger asChild>
+                <Button variant="text" className="orch-node parent">
+                  <CheckCircle2 className="orch-check" />
+                  <span className="orch-label">
+                    <span className="orch-label-text">{node.label}</span>
+                    <span className="orch-count" title={`${node.children.length} subtasks`}>{node.children.length}</span>
+                  </span>
+                  <span className="orch-time" title={node.time}>{formatDuration(node.time)}</span>
+                  <ChevronDown className={`orch-arrow${open ? ' open' : ''}`} />
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent forceMount className="orch-children">
+                <div className="orch-children-clip">
+                  <div className="orch-children-inner">
+                    {node.children.map((child) => (
+                      <div key={child.label} className="orch-node child">
+                        <CheckCircle2 className="orch-check" />
+                        <span className="orch-label"><span className="orch-label-text">{child.label}</span></span>
+                        <span className="orch-time" title={child.time}>{formatDuration(child.time)}</span>
+                        <span className="orch-arrow-spacer" aria-hidden="true" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // The user story behind the task: the whole spec, rendered as the reference's story detail.
 export const USER_STORY = {
   crumb: ['TASK', 'Miscellaneous Tasks', 'Sprint 11', 'Code Refactor and API Deployment'],
@@ -432,32 +555,45 @@ export function Txt({ text = '' }) {
 // strip and — on the right — the clock and the status pill (the reference layout's top card).
 function TdHead({ t }) {
   const u = S.store.ui;
+  const logged = t.logged ?? '00:47:12';
+  const isMr = /^mr/i.test(String(t.id)) || /^MR/i.test(t.code ?? '');
   return (
-    <div className="px td-head chip">
-      <button type="button" className="td-back-link" data-k="td-back"
-        onClick={() => { u.taskDetail = null; S.refresh(); }}>← Tasks</button>
-      <span className="run-badge"><img src="orvix-logo.png" alt="" aria-hidden="true" /></span>
-      <div className="td-head-info">
-        <div className="td-meta">
-          <span className="run-id">{t.code}</span>
-          <span className="tpill idp">#{t.id}</span>
-          {t.kind ? (
-            t.story
-              ? <button type="button" className="tpill branch clickable" data-k="td-story" title="Open the user story"
-                  onClick={() => { u.hubView = 'userstory'; S.refresh(); }}>{t.kind} &gt;&gt;</button>
-              : <span className="tpill branch">{t.kind} &gt;&gt;</span>
-          ) : null}
-          <span className="tpill soft">{t.src}</span>
-          <span className="tpill soft">{t.dst}</span>
+    <Card className="td-head-card">
+      <div className="td-head-toolbar">
+        <Button variant="ghost" size="mini" className="td-head-back" data-k="td-back"
+          onClick={() => { u.taskDetail = null; S.refresh(); }}><ArrowLeft />Tasks</Button>
+        <div className="td-head-toolbar-right">
+          <Badge variant="outline" className={`td-head-status ${t.tone ?? 'amber'}`}>
+            <span className="td-status-dot" aria-hidden="true" />
+            {t.status}
+          </Badge>
+          <Badge variant="outline" className="td-head-time" title={`Time logged: ${logged}`}>
+            <Clock3 />
+            {formatDuration(logged)}
+          </Badge>
         </div>
-        <div className="td-head-title">{t.title}</div>
-        <div className="td-desc"><Txt text={t.desc ?? `Compare and rate this ${t.kind ? t.kind.toLowerCase() : 'task'} — ${t.src} → ${t.dst}, then log the time spent on the right.`} /></div>
       </div>
-      <div className="td-head-right right">
-        <div className="td-time-row"><span className="td-cap">Time</span><span className="td-total-val">{t.logged ?? '00:47:12'}</span></div>
-        <span className={`tpill status ${t.tone}`}>{t.status}</span>
+      <div className="td-head-body">
+        <span className="td-head-icon" aria-hidden="true">
+          {isMr ? <GitPullRequest /> : <ListChecks />}
+        </span>
+        <div className="td-head-info">
+          <div className="td-head-meta-row">
+            <span className="td-code">{t.code}</span>
+            <span className="td-id">#{t.id}</span>
+            {t.kind ? (
+              t.story
+                ? <Button variant="text" className="td-kind td-kind-link" data-k="td-story" title="Open the user story"
+                    onClick={() => { u.hubView = 'userstory'; S.refresh(); }}>{t.kind}<ArrowUpRight /></Button>
+                : <Badge variant="secondary" className="td-kind">{t.kind}</Badge>
+            ) : null}
+            <span className="td-branch"><GitBranch /><span>{t.src}</span><ArrowRight /><b>{t.dst}</b></span>
+          </div>
+          <div className="td-head-title">{t.title}</div>
+          <div className="td-head-desc"><Txt text={t.desc ?? `Compare and rate this ${t.kind ? t.kind.toLowerCase() : 'task'} — ${t.src} → ${t.dst}, then log the time spent on the right.`} /></div>
+        </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -529,14 +665,14 @@ function SummaryCard({ s, t, activeStep }) {
         ) : null}
       </div>
       <div className="td-ask">
-        <input ref={input} className="td-ask-text" type="text" placeholder="Ask for follow-up changes…" aria-label="Ask for follow-up changes"
+        <input ref={input} className="td-ask-text" type="text" placeholder="Ask for follow-up changes" aria-label="Ask for follow-up changes"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } else if (e.key === 'Escape') e.stopPropagation(); }} />
         <div className="td-ask-actions">
+          <span className="td-ask-plus" data-k="td-attach" title="Insert this step's context"
+            onClick={() => { input.current.value = `About "${logLabel}": `; input.current?.focus(); }}>+</span>
           <div className="td-ask-cluster">
-            <span className="td-ask-plus" data-k="td-attach" title="Insert this step's context"
-              onClick={() => { input.current.value = `About "${logLabel}": `; input.current?.focus(); }}>+</span>
             <SelectField aria="Model for this ask" k="td-model" value="" first={s.model?.name ?? 'Model'} onChange={() => {}} optgroups={[]} />
-            <span className="td-ask-icon" data-k="td-mic" title="Talk instead — toggles voice control (⌃⌥)" onClick={() => S.act('voice')}><Ico m={HUB_SVG.snap} /></span>
+            <span className="td-ask-icon" data-k="td-mic" title="Talk instead — toggles voice control (⌃⌥)" onClick={() => S.act('voice')}><Ico m={HUB_SVG.mic} /></span>
             <Button variant="dark" size="iconSm" className="td-ask-send" data-k="td-ask-send" aria-label="Send"
               onClick={send}><Ico m={HUB_SVG.send} /></Button>
           </div>
@@ -632,7 +768,8 @@ function TaskDetail({ s, t }) {
   const shortStep = (lbl) => lbl.replace(/^\d+\.\s*/, '');
   const tab = ['review', 'orchestration', 'preview'].includes(u.tdTab) ? u.tdTab : 'review';
   return (
-    <div className="td-wrap">
+    <div className="td-wrap td-split">
+      <div className="td-main">
       <TdHead t={t} />
       <div className="td-grid">
         <aside className="px td-card td-left" aria-label="Review Progress">
@@ -667,8 +804,10 @@ function TaskDetail({ s, t }) {
           </div>
         </aside>
         <SummaryCard s={s} t={t} activeStep={activeStep} />
-        <aside className="td-right">
-          <div className="px td-card tabs-card">
+      </div>
+      </div>
+      <aside className="td-right">
+        <div className="px td-card tabs-card">
             <div className="td-card-tabs" role="tablist" aria-label="Task panels">
               {[['review', 'Review'], ['orchestration', 'Orchestration'], ['preview', 'Preview']].map(([id, label]) => (
                 <button key={id} type="button" role="tab" data-k={`tdt-${id}`}
@@ -678,39 +817,7 @@ function TaskDetail({ s, t }) {
               ))}
             </div>
             {tab === 'review' ? <RateForm activeStep={activeStep} t={t} /> : null}
-            {tab === 'orchestration' ? (
-              <div className="orch">
-                <div className="td-card-head">
-                  <span className="td-card-title wrap">Timelog · {activeStep.logLabel}</span>
-                  <span className={`td-live-tag${u.taskRunning ? ' on' : ''}`}>
-                    <span className="td-live-dot" aria-hidden="true" />
-                    {u.taskRunning ? 'Running' : 'Paused'}
-                  </span>
-                </div>
-                <div className="td-clock">{activeStep.logTime === '--:--:--' ? '00:00:00' : activeStep.logTime}</div>
-                <div className="td-time-btns">
-                  <Button variant="dark" className="td-pause-btn" data-k="td-timer-toggle"
-                    onClick={() => { u.taskRunning = !u.taskRunning; S.refresh(); }}>
-                    <Ico m={u.taskRunning ? TASK_SVG.pause : TASK_SVG.play} />
-                    {u.taskRunning ? 'Pause' : 'Resume'}
-                  </Button>
-                  <Button variant="ghost" className="td-manual-btn" data-k="td-manual"
-                    onClick={() => S.note('Manual timelog entry will appear here.')}>+ Manual</Button>
-                </div>
-                <div className="td-card-head"><span className="td-card-title">Per-step Timelogs</span></div>
-                <ul className="td-log-list">
-                  {steps.map((x) => (
-                    <li key={x.num} className={`td-log-row${x.num === activeStep.num ? ' on' : ''}`}>
-                      {x.state === 'done' ? <Ico m={TASK_SVG.check} cls="td-lstat done" />
-                        : x.num === activeStep.num ? <Ico m={TASK_SVG.play} cls="td-lstat on" />
-                        : <span className="td-lstat idle" aria-hidden="true" />}
-                      <span className="td-lname" title={x.logLabel}>{x.logLabel}</span>
-                      <span className="td-ltime">{x.logTime}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+            {tab === 'orchestration' ? <OrchestrationTree /> : null}
             {tab === 'preview' ? (
               <div className="previewr">
                 <div className="setting">
@@ -738,9 +845,8 @@ function TaskDetail({ s, t }) {
                 </table>
               </div>
             ) : null}
-          </div>
-        </aside>
-      </div>
+        </div>
+      </aside>
     </div>
   );
 }

@@ -29,7 +29,7 @@ one block per scope (`.frame` in `panel.css`, `:root` in `onboarding.css` and `d
 
 **Layer 1 — shadcn/ui core** (HSL space-separated triplets, consumed as `hsl(var(--x))`):
 `--background`, `--foreground`, `--card(-foreground)`, `--popover(-foreground)`, `--primary(-foreground)`
-(the Orvix purple), `--secondary(-foreground)`, `--muted(-foreground)`, `--accent(-foreground)` (accent
+(the Orvix mint), `--secondary(-foreground)`, `--muted(-foreground)`, `--accent(-foreground)` (accent
 tints), `--destructive(-foreground)`, `--border`, `--input`, `--ring`, `--radius` (px-based here:
 12px, with `--radius-sm/md/lg/xl` derived the shadcn way). Any shadcn-style component pattern maps
 straight onto these names.
@@ -49,7 +49,7 @@ layers above, never re-declared): `--ink/-2/-3` → `foreground`/`foreground-sec
 `primary-foreground`, `--ok/-warn/-danger` → `success`/`warning`/`destructive` (**no `--info`
 alias**: the name is taken by the `--info` triplet, so info ink is written `hsl(var(--info))`),
 `--panel(-hi)` → `card`/`secondary`, `--btn-dark-ink` → `primary-foreground`,
-`--accent-hi/-line` → lighter purple hover / purple soft border (full-color, like the tone tints).
+`--accent-hi/-line` → lighter primary hover / primary soft border (full-color, like the tone tints).
 
 | Legacy alias | shadcn home | Visual role |
 | --- | --- | --- |
@@ -57,8 +57,8 @@ alias**: the name is taken by the `--info` triplet, so info ink is written `hsl(
 | `--bg` | `--background` | frame paper background `#f5f6fa` |
 | `--surface` / `--surface-2` / `--surface-3` | `--card` / `--muted` / `--secondary` | cards / inset wells / softest wells |
 | `--line` / `--line-hi` / `--line-hot` | `--border` / `--border-strong` / `--primary` | resting / hover / accent borders |
-| `--accent` (soft) / `--accent-ink` / `--accent-hi` | `--accent` / `--primary-foreground` / `hsl(252 84% 71%)` | selected & hover fills (purple tint) / text on purple / purple hover |
-| `--primary` | — (is the core) | buttons, active states, progress, links `#6d5ce6` |
+| `--accent` (soft) / `--accent-ink` / `--accent-hi` | `--accent` / `--primary-foreground` / `hsl(168 70% 36%)` | selected & hover fills (mint tint) / text on mint / mint hover |
+| `--primary` | — (is the core) | buttons, active states, progress, links `#22b99a` |
 | `--ok/-warn/-danger` | `--success/-warning/-destructive` | status text & filled badges (`--info` ink = `hsl(var(--info))`) |
 | `--*-soft / --*-line` | Orvix extension | tone pill background / border |
 | `--live` | Orvix extension | the running/live badge teal |
@@ -75,10 +75,10 @@ the same reason. Onboarding's `:root` additionally carries the font stacks (`--s
 1. **New components use the shadcn names** (`--primary`, `--muted`, `--card`, `--border`, `--ring`,
    `--radius-md`…) — the aliases exist only so the existing stylesheet keeps working; prefer the core
    in anything you add.
-2. **One accent.** Purple (`--primary`) carries selection, focus and progress. Teal (`--info`) is only
+2. **One accent.** Mint (`--primary`) carries selection, focus and progress. Info blue (`--info`) is only
    informational; `--live` is only the running badge. Don't mix them as general accents.
 3. **Text sits on the right surface.** `--foreground*` on `--card`/`--background`; `--primary-foreground`
-   (white) on `--primary`/`--destructive` fills; `--accent-foreground` as purple text on `--accent` fills.
+   (white) on `--primary`/`--destructive` fills; `--accent-foreground` as accent text on `--accent` fills.
 4. **Tones come in threes.** Every status tone has ink, soft background and line border — use all three
    together (pill: soft bg + line border + ink text).
 5. **Never hardcode a color in a new rule if a token exists.**
@@ -127,9 +127,9 @@ Tabs, Dialog, Switch, Table — styled from Layer-1 tokens (`--primary`, `--card
 `--border`, `--ring`, `--radius-md`) and marked up with the existing `el()` helper; no component
 library is installed, the tokens and naming are what we adopt.
 
-- **Frame** — the window: `--background` + faint purple radial veils, hairline border, `--shadow-frame`.
+- **Frame** — the window: `--background` + faint primary radial veils, hairline border, `--shadow-frame`.
 - **Header** — brand + version + actions; ghost buttons follow `.frame .btn.ghost` (slate fill,
-  purple border on hover).
+  primary border on hover).
 - **`.px` surfaces** — shared card primitive from onboarding.css; re-themed here (`--panel` white,
   `--shadow-card`, light inset highlight).
 - **Buttons** — `ghost` (slate), `primary` (solid `--primary`, white text, hover/active by opacity
@@ -153,18 +153,18 @@ the `:root` tokens from `desktop.html`):
   border, `--shadow-frame`; markdown body from `--foreground/-2/-3`, tables/pre from `--muted`
   wells, code chips on `--accent-soft`; `.rp-x` is a ghost IconButton.
 - **Agents home** (`agent-home.js` `.ah/.ahs`) — Card + list rows; `.ah-chip` is the Button pair
-  (default = slate ghost, `.yes` = primary purple gradient); the armed Stop pill maps to
+  (default = slate ghost, `.yes` = primary gradient); the armed Stop pill maps to
   `--destructive/--destructive-foreground`; failed status = `--danger`, "needs you" = `--warn`;
   the header dot is `--live`.
 - **Ask bar** (`ask-bar.js` `.ab`) — Input pattern: white translucent pill, `--line-hot` border,
   `--primary` caret, `::selection` on `--accent-line`.
 - **Research/step dots and waveform canvases** see the canvas section below.
 
-**Onboarding** (`onboarding.css`) — the same patterns at source: `.px` cards, `.btn.primary` purple
-gradient / `.btn.ghost` slate, `.field` white fill + `--ring-halo` focus, `.switch` purple when on,
+**Onboarding** (`onboarding.css`) — the same patterns at source: `.px` cards, `.btn.primary` primary
+gradient / `.btn.ghost` slate, `.field` white fill + `--ring-halo` focus, `.switch` primary when on,
 `.cap/.chord` keycaps on `#f4f5fa`-family wells with `#dfe2ee` borders, `.prov` tiles with the
-`.looktile`-style purple selected ring, `.quip` speech bubble on `--shadow-pop`, provider/progress
-glow in purple alphas. The character's ambient pad and `--live` meters keep teal.
+`.looktile`-style primary selected ring, `.quip` speech bubble on `--shadow-pop`, provider/progress
+glow in primary alphas. The character's ambient pad and `--live` meters keep teal.
 
 ## 6. Theming notes — scopes, dark chrome, canvas
 
@@ -178,12 +178,12 @@ glow in purple alphas. The character's ambient pad and `--live` meters keep teal
   amber as `--warn`) and literal `#000` where the shape itself is the notch.
 - **Canvas can't read `var()`** — its paint constants hold the tokens' light values and keep in
   step with them: `glass.js` (bubbles, thinking tag, task tags, step list: GLASS/TEXT/DIM = card/
-  foreground/muted-ink, ACC/HOT = purple primary/hover, MID = success green, CORAL/NOTE =
+  foreground/muted-ink, ACC/HOT = primary/hover, MID = success green, CORAL/NOTE =
   destructive/warning) and `ink.js` (drawn cards/diagrams/reminders: same GLASS/TEXT/DIM/EDGE, plus
   `INKHOT`, a darker teal for hovers that must read on paper), with `PEN_EDGE` = the pen's dark
   underlay so teal strokes read on cards and over the user's windows. If a token value changes,
   update those constants in the same change. SVG built in JS reads the token directly instead:
-  `hubOrbit()` in `panel.js` composes its purple from `getComputedStyle(.frame).getPropertyValue('--primary')`.
+  `hubOrbit()` in `panel.js` composes its primary from `getComputedStyle(.frame).getPropertyValue('--primary')`.
   The same limit applies to inline SVG data-URIs (the select chevron's `#8b8fa0` stroke is the one
   such literal of its kind — it equals `--muted-foreground`).
 - **Character identity stays teal.** The creature's LED palettes (`12-sidekick.js`, `minis.js`,
@@ -206,7 +206,7 @@ plus whatever a browser gives it. The rules above hold at all of them:
 - **Ask bar**: capped at `min(680px, 100%)` and centered — never the full frame width.
 - **Tooltips on hub nodes** center under the orb (`.tip.on-hub`, max-width 230px) so they don't
   sprawl across the cluster; other tooltips keep left-edge alignment.
-- **Hairlines on white**: the hub's rings/spokes/glow need ~45–50% purple alpha to read on `--bg`;
+- **Hairlines on white**: the hub's rings/spokes/glow need ~45–50% primary alpha to read on `--bg`;
   the dark theme's 16–22% values were tuned for dark glass and vanish on paper.
 
 ## 8. Adding a component (checklist)

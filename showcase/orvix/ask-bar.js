@@ -26,13 +26,12 @@
   position: fixed; left: 0; top: 0; z-index: 6; width: 340px; max-width: calc(100vw - 16px); box-sizing: border-box;
   border-radius: 14px; border: 1px solid var(--line-hot);
   background: var(--panel); color: var(--ink);
-  box-shadow: var(--shadow-pop), inset 0 1px 0 hsl(var(--edge-hi) / 0.85);
   backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
   cursor: text; will-change: transform;
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .16s var(--ease), visibility 0s .16s; }
 .ab.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .16s var(--ease); }
 .ab-in { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; color: var(--ink); }
-.ab-mark { flex: none; width: 7px; height: 7px; border-radius: 999px; margin-top: 6px; background: hsl(var(--live)); box-shadow: 0 0 8px hsl(var(--live) / 0.55); }
+.ab-mark { flex: none; width: 7px; height: 7px; border-radius: 999px; margin-top: 6px; background: hsl(var(--live)); }
 .ab-in .ab-text { display: block; flex: 1; min-width: 0; height: 18px; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0;
   resize: none; overflow-x: hidden; overflow-y: hidden; overflow-wrap: anywhere; overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: var(--line-hi) transparent; appearance: none; -webkit-appearance: none;
@@ -45,7 +44,7 @@
 .ab-in .ab-text:dir(rtl) { font-size: 12.5px; font-family: "Orvix Arabic RTL", var(--mono); }
 .ab-in .ab-text::selection { background: var(--accent-line); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .ab, .ab.on { transition: none; } }
-@media (forced-colors: active) { .ab { border: 2px solid CanvasText; } .ab-mark { background: CanvasText; box-shadow: none; } }
+@media (forced-colors: active) { .ab { border: 2px solid CanvasText; } .ab-mark { background: CanvasText; } }
 `;
   const style = document.createElement('style');
   style.textContent = css;

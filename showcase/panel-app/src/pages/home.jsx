@@ -1,8 +1,8 @@
-// Home: the radial hub (Orvix in its center, the six orbits round it, the ask bar under), and
+// Home: the radial hub (Orvix in its center, the five orbits round it, the ask bar under), and
 // the five orbital views — Message, Task (with the task detail's three columns), Live / Meeting,
 // Learning and Doc / Note. The SVG is built with createElementNS-style DOM so its strokes render.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, Clock3, GitBranch, GitPullRequest, ListChecks } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, Clock3, GitBranch, GitPullRequest, ImagePlus, ListChecks } from 'lucide-react';
 import { Button } from '@/ui/button.jsx';
 import { Badge } from '@/ui/badge.jsx';
 import { Card } from '@/ui/card.jsx';
@@ -14,62 +14,48 @@ import { Orvix } from '@/Orvix.jsx';
 import * as S from '@/lib/store.js';
 
 const ORBIT_NODES = [
-  { id: 'message', label: 'Message', dx: -106, dy: -102, tip: 'Recent conversations, quick actions, and chat.' },
-  { id: 'task', label: 'Task', dx: 106, dy: -102, tip: 'Commitments, reminders, focus blocks, and scheduled jobs.' },
-  { id: 'meeting', label: 'Live / Meeting', dx: 172, dy: 0, tip: 'Real-time Live call, voice mode, mic, and auto-listen.' },
-  { id: 'learning', label: 'Learning', dx: 106, dy: 102, tip: 'What Orvix remembers about you and learned skills.' },
-  { id: 'docs', label: 'Doc / Note', dx: -106, dy: 102, tip: 'Second brain notes folder and connected apps.' },
-  { id: 'settings', label: 'Settings', dx: -172, dy: 0, tip: 'All settings: Model, Appearance, Speaking, Listening, Shortcuts, General & more.' },
+  { id: 'message', label: 'Message', tip: 'Recent conversations, quick actions, and chat.' },
+  { id: 'task', label: 'Task', tip: 'Commitments, reminders, focus blocks, and scheduled jobs.' },
+  { id: 'meeting', label: 'Live / Meeting', tip: 'Real-time Live call, voice mode, mic, and auto-listen.' },
+  { id: 'learning', label: 'Learning', tip: 'What Orvix remembers about you and learned skills.' },
+  { id: 'docs', label: 'Doc / Note', tip: 'Second brain notes folder and connected apps.' },
 ];
 
-// SVG markup can't use var(), so compose the purple from the theme's --primary with the alphas
-// design.md §7 prescribes (a one-word token string, only the alpha changes per stroke).
-let PURPLE = null;
-const purple = (a) => {
-  if (!PURPLE) {
-    PURPLE = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
-    if (!/hsl/.test(PURPLE)) PURPLE = 'hsl(' + PURPLE + ')';
-  }
-  return PURPLE.replace(/\)$/, ` / ${a})`);
-};
-// The hub SVG must be DOM, not innerHTML: strokes only exist on namespace-correct children.
-function HubSvg({ onSpoke }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'hub-svg');
-    svg.setAttribute('viewBox', '-264 -192 528 384');
-    svg.setAttribute('aria-hidden', 'true');
-    const NS = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
-    const defs = NS('defs', {});
-    const grad = NS('radialGradient', { id: 'hubGlow', cx: '50%', cy: '50%', r: '50%' });
-    grad.append(Object.assign(NS('stop', { offset: '0%' }), {})).setAttribute?.('stop-color');
-    for (const [o, c] of [['0%', purple(0.22)], ['65%', purple(0.04)], ['100%', purple(0)]]) { const st = NS('stop', { offset: o }); st.style.stopColor = c; grad.append(st); }
-    defs.append(grad);
-    svg.append(defs);
-    svg.append(NS('circle', { cx: '0', cy: '0', r: '146', fill: 'url(#hubGlow)' }));
-    svg.append(NS('circle', { class: 'ring-inner', cx: '0', cy: '0', r: '74', fill: 'none', stroke: purple(0.45), 'stroke-width': '1.5' }));
-    svg.append(NS('ellipse', { class: 'ring-orbit', cx: '0', cy: '0', rx: '172', ry: '118', fill: 'none', stroke: purple(0.45), 'stroke-width': '1.5', 'stroke-dasharray': '4 6' }));
-    for (const n of ORBIT_NODES) {
-      const line = NS('line', { class: 'hub-spoke', 'data-spoke': n.id, x1: '0', y1: '0', x2: n.dx, y2: n.dy, stroke: purple(0.5), 'stroke-width': '1.5' });
-      line.style.stroke = purple(0.5);
-      svg.append(line);
-    }
-    ref.current.replaceWith(svg);
-    ref.current = { current: svg, replaceWith: () => {}, __svg: svg };
-    HubSvg.spokes = svg;
-    return () => { svg.remove(); HubSvg.spokes = null; };
-  }, []);
-  return <span ref={(n) => { if (n && !HubSvg.spokes) HubSvg.svgHolder = n; }} style={{ display: 'none' }} />;
-}
+// Cards sit at equal angles around a shared ellipse, starting at 12 o'clock: odd counts mirror
+// left/right with a top card, even counts add a bottom card, and adding or removing a card keeps
+// the ring balanced without per-card coordinates. The radii leave room for the centre card,
+// badges and labels inside the 528x384 hub viewBox.
+const ORBIT = { rx: 205, ry: 143 };
+const ORBIT_POINTS = ORBIT_NODES.map((_, i) => {
+  const a = -Math.PI / 2 + (i * Math.PI * 2) / ORBIT_NODES.length;
+  return { dx: Math.round(ORBIT.rx * Math.cos(a)), dy: Math.round(ORBIT.ry * Math.sin(a)) };
+});
+let hubSpokes = null;
 
+// SVG markup can't use var(), so compose the primary color from the theme's --primary with the alphas
+// design.md §7 prescribes (a one-word token string, only the alpha changes per stroke).
+let PRIMARY = null;
+const primary = (a) => {
+  if (!PRIMARY) {
+    PRIMARY = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+    if (!/hsl/.test(PRIMARY)) PRIMARY = 'hsl(' + PRIMARY + ')';
+  }
+  return PRIMARY.replace(/\)$/, ` / ${a})`);
+};
+let TEAL = null;
+const teal = (a) => {
+  if (!TEAL) {
+    TEAL = getComputedStyle(document.documentElement).getPropertyValue('--live').trim();
+    if (!/hsl/.test(TEAL)) TEAL = 'hsl(' + TEAL + ')';
+  }
+  return TEAL.replace(/\)$/, ` / ${a})`);
+};
 const orbitBadge = (id, s) => {
   if (id === 'message') return s.recent?.length ? String(s.recent.length) : null;
   if (id === 'task') { const n = (s.tasks?.length ? s.tasks : SAMPLE_TASKS).length; return String(n); }
   if (id === 'meeting') return s.voiceMode === 'live' ? 'LIVE' : s.voice?.on ? 'MIC' : null;
   if (id === 'learning') { const n = (s.facts?.length ?? 0) + (s.skills?.length ?? 0); return n ? String(n) : null; }
   if (id === 'docs') return s.secondBrain?.using?.root ? 'ON' : null;
-  if (id === 'settings') return s.status?.state === 'off' ? '!' : null;
   return null;
 };
 
@@ -77,97 +63,149 @@ const orbitBadge = (id, s) => {
 function HubCore({ s }) {
   const ref = useRef(null);
   const input = () => document.getElementById('hub-ask-input');
+  const st = s.status;
+  const statusLabel = st.state === 'off' ? 'Sign in needed' : s.model?.name ? `${st.text} · ${s.model.name}` : st.text;
   return (
     <button type="button" className="px hub-core" data-k="hub-core"
       aria-label={`${s.name ?? 'Orvix'} — click to ask anything`}
       onClick={() => { ref.current?.raw; ref.current?.act('wave'); input()?.focus(); }}>
       <span className="hub-halo" aria-hidden="true" />
-      <Orvix ref={ref} w={124} h={92} y={0.56} look={s.look} form={s.size}
+      <Orvix ref={ref} w={132} h={98} y={0.56} look={s.look} form={s.size}
         pose={s.busy ? 'think' : s.status.state === 'off' ? 'concerned' : null} className="hub-avatar" id="hub-avatar" />
+      <span className="hub-nameplate">
+        <span className="hub-name">{s.name}</span>
+        <span className={`hub-status${st.state === 'off' ? ' off' : ''}${st.state === 'busy' ? ' busy' : ''}`} title={statusLabel}>{statusLabel}</span>
+      </span>
     </button>
   );
 }
 
 export function AskBar({ s }) {
   const u = S.store.ui, mac = s.os === 'mac';
-  const submit = (e) => {
-    const q = (e.target?.value ?? u.askDraft).trim();
-    if (!q) return;
+  const inputRef = useRef(null);
+  const fileRef = useRef(null);
+  const [dragOver, setDragOver] = useState(false);
+  const files = (u.askFiles ??= []);
+  const addFiles = (list) => {
+    const incoming = [...(list ?? [])].filter((f) => f && String(f.type || '').startsWith('image/'));
+    if (!incoming.length) return;
+    const room = Math.max(0, 4 - files.length);
+    if (incoming.length > room) S.note('Up to 4 images per message.', true);
+    for (const f of incoming.slice(0, room)) {
+      if (f.size > 5 * 1024 * 1024) { S.note(`${f.name || 'Image'} is over 5 MB.`, true); continue; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        files.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: f.name || 'screenshot.png', dataUrl: String(reader.result) });
+        S.refresh();
+      };
+      reader.readAsDataURL(f);
+    }
+  };
+  const submit = () => {
+    const q = (u.askDraft ?? '').trim();
+    const attached = files.slice();
+    if (!q && !attached.length) { inputRef.current?.focus(); return; }
     u.askDraft = '';
-    S.send({ type: 'panel_ask', text: q });
+    u.askFiles = [];
+    S.send({ type: 'panel_ask', text: q, ...(attached.length ? { images: attached } : {}) });
+    S.refresh();
     if (S.TAURI()) S.hidePanel();
   };
   return (
-    <div className="hub-ask">
-      <span className={`hub-ask-dot${s.busy ? ' busy' : ''}`} aria-hidden="true" />
-      <input
-        type="text" id="hub-ask-input" className="hub-ask-input" placeholder="Ask me anything…"
-        aria-label="Ask Orvix anything" autoComplete="off" maxLength={4000}
-        value={u.askDraft}
-        onChange={(e) => { u.askDraft = e.target.value; S.refresh(); }}
-        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(e); } }}
-      />
-      {s.snap ?? mac ? (
-        <Button variant="ghost" size="icon" className="hub-ask-icon" data-k="hub-snap" title="Ask about an area of your screen" aria-label="Ask about an area"
-          onClick={() => S.act('snap', true)}><Ico m={HUB_SVG.snap} /></Button>
+    <div className={`hub-ask${dragOver ? ' dragging' : ''}`}
+      onDragOver={(e) => { if ([...(e.dataTransfer?.types ?? [])].includes('Files')) { e.preventDefault(); setDragOver(true); } }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles([...(e.dataTransfer?.files ?? [])]); }}>
+      {files.length ? (
+        <div className="hub-ask-files">
+          {files.map((f) => (
+            <div className="hub-ask-file" key={f.id}>
+              <img src={f.dataUrl} alt={f.name} title={f.name} />
+              <button type="button" className="hub-ask-file-x" aria-label={`Remove ${f.name}`} title="Remove image"
+                onClick={() => { const i = files.findIndex((x) => x.id === f.id); if (i >= 0) files.splice(i, 1); S.refresh(); }}>×</button>
+            </div>
+          ))}
+        </div>
       ) : null}
-      <Button variant="default" size="icon" className="hub-ask-send" data-k="hub-send" aria-label="Send prompt" title="Ask Orvix (Enter)"
-        onClick={(e) => { const q = u.askDraft.trim(); if (!q) return document.getElementById('hub-ask-input')?.focus(); u.askDraft = ''; document.getElementById('hub-ask-input').value = ''; S.send({ type: 'panel_ask', text: q }); if (S.TAURI()) S.hidePanel(); }}><Ico m={HUB_SVG.send} /></Button>
+      <div className="hub-ask-top">
+        <span className={`hub-ask-dot${s.busy ? ' busy' : ''}`} aria-hidden="true" />
+        <textarea
+          id="hub-ask-input" ref={inputRef} className="hub-ask-input" placeholder="Ask me anything…"
+          aria-label="Ask Orvix anything" autoComplete="off" maxLength={4000} rows={1}
+          value={u.askDraft}
+          onChange={(e) => { u.askDraft = e.target.value; S.refresh(); }}
+          onPaste={(e) => {
+            const imgs = [...(e.clipboardData?.items ?? [])].filter((it) => it.type.startsWith('image/'));
+            if (!imgs.length) return;
+            e.preventDefault();
+            addFiles(imgs.map((it) => it.getAsFile()).filter(Boolean));
+          }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
+        />
+      </div>
+      <div className="hub-ask-actions">
+        <div className="hub-ask-tools">
+          <button type="button" className="hub-ask-tool" data-k="hub-attach" title="Attach images or screenshots — paste with Ctrl+V or drop here"
+            aria-label="Attach images or screenshots" onClick={() => fileRef.current?.click()}>+</button>
+          <button type="button" className="hub-ask-tool" data-k="hub-attach-image" title="Attach images or screenshots — paste with Ctrl+V or drop here"
+            aria-label="Attach images or screenshots" onClick={() => fileRef.current?.click()}><ImagePlus size={15} /></button>
+          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+        </div>
+        <div className="hub-ask-cluster">
+          <SelectField aria="Model for this ask" k="hub-model" value="" first={s.model?.name ?? 'Model'} onChange={() => {}} optgroups={[]} />
+          {s.snap ?? mac ? (
+            <button type="button" className="hub-ask-tool" data-k="hub-snap" title="Ask about an area of your screen" aria-label="Ask about an area"
+              onClick={() => S.act('snap', true)}><Ico m={HUB_SVG.snap} /></button>
+          ) : null}
+          <button type="button" className="hub-ask-tool" data-k="hub-mic" title="Talk instead — toggles voice control (⌃⌥)" aria-label="Talk instead"
+            onClick={() => S.act('voice')}><Ico m={HUB_SVG.mic} /></button>
+          <Button variant="default" size="icon" className="hub-ask-send" data-k="hub-send" aria-label="Send prompt" title="Ask Orvix (Enter)"
+            onClick={submit}><Ico m={HUB_SVG.send} /></Button>
+        </div>
+      </div>
     </div>
   );
 }
 
 export function HubOrbit({ s }) {
   const hover = useRef(null);
-  const setSpoke = (id, on) => { const l = HubSvg.spokes?.querySelector?.(`[data-spoke="${id}"]`); l?.classList?.toggle('on', on); };
-  const st = s.status;
-  const statusLabel = st.state === 'off' ? 'Sign in needed' : s.model?.name ? `${st.text} · ${s.model.name}` : st.text;
+  const setSpoke = (id, on) => { const l = hubSpokes?.querySelector?.(`[data-spoke="${id}"]`); l?.classList?.toggle('on', on); };
   return (
-    <>
-      <svgHolderBridge />
-      <div className="radial-hub">
-        <div className="hub-stage">
-          <HubSvgElement />
-          <div className="hub-center">
-            <HubCore s={s} />
-            <div className="hub-nameplate">
-              <span className="hub-name">{s.name}</span>
-              <span className={`hub-status${st.state === 'off' ? ' off' : ''}`} title={statusLabel}>{statusLabel}</span>
-            </div>
-          </div>
-          {ORBIT_NODES.map((n) => {
-            const badge = orbitBadge(n.id, s);
-            const warn = n.id === 'settings' && st.state === 'off';
-            const liveOn = n.id === 'meeting' && s.voiceMode === 'live';
-            return (
-              <button
-                key={n.id} type="button" data-k={`orb-${n.id}`} data-tip={n.tip} aria-label={`${n.label}: ${n.tip}`} title={n.tip}
-                className={`hub-orb${warn ? ' warn' : ''}${liveOn ? ' live-on' : ''}`}
-                style={{ left: `calc(50% + ${n.dx}px)`, top: `calc(50% + ${n.dy}px)` }}
+    <div className="radial-hub">
+      <div className="hub-stage">
+        <HubSvgElement />
+        <div className="hub-center">
+          <HubCore s={s} />
+        </div>
+        {ORBIT_NODES.map((n, i) => {
+          const badge = orbitBadge(n.id, s);
+          const liveOn = n.id === 'meeting' && s.voiceMode === 'live';
+          const pos = ORBIT_POINTS[i];
+          return (
+            <button
+              key={n.id} type="button" data-k={`orb-${n.id}`} data-tip={n.tip} aria-label={`${n.label}: ${n.tip}`} title={n.tip}
+              className={`hub-orb${liveOn ? ' live-on' : ''}`}
+              style={{ left: `calc(50% + ${pos.dx}px)`, top: `calc(50% + ${pos.dy}px)` }}
                 onMouseEnter={() => setSpoke(n.id, true)} onMouseLeave={() => setSpoke(n.id, false)}
                 onFocus={() => setSpoke(n.id, true)} onBlur={() => setSpoke(n.id, false)}
                 onClick={() => {
-                  if (n.id === 'settings') { u2Clear(); S.show(S.store.ui.lastSettings || 'model'); return; }
                   if (n.id !== 'task') S.store.ui.taskDetail = null;
                   S.store.ui.hubView = n.id; S.refresh();
                 }}
               >
-                <span className="px orb-circle">
-                  <Ico m={HUB_SVG[n.id]} cls="orb-ico" />
-                  {badge ? <span className={`orb-badge${warn ? ' warn' : liveOn ? ' live' : ''}`}>{badge}</span> : null}
-                </span>
-                <span className="orb-label">{n.label}</span>
-              </button>
-            );
-          })}
-        </div>
-        <AskBar s={s} />
+              <span className="px orb-circle">
+                <Ico m={HUB_SVG[n.id]} cls="orb-ico" />
+                {badge ? <span className={`orb-badge${liveOn ? ' live' : ''}`}>{badge}</span> : null}
+              </span>
+              <span className="orb-label">{n.label}</span>
+            </button>
+          );
+        })}
       </div>
-    </>
+      <AskBar s={s} />
+    </div>
   );
 }
-const u2Clear = () => { const u = S.store.ui; u.hubView = null; u.taskDetail = null; S.refresh(); };
-
 // The hub svg needs the real DOM svg inserted where React rendered a placeholder; a component
 // with a ref builds it into its own span's parent (namespace-correct, so strokes exist).
 function HubSvgElement() {
@@ -180,25 +218,28 @@ function HubSvgElement() {
     const NS = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
     const defs = NS('defs', {});
     const grad = NS('radialGradient', { id: 'hubGlow', cx: '50%', cy: '50%', r: '50%' });
-    for (const [o, c] of [['0%', purple(0.22)], ['65%', purple(0.04)], ['100%', purple(0)]]) { const st = NS('stop', { offset: o }); st.setAttribute('stop-color', c); grad.append(st); }
-    defs.append(grad);
+    for (const [o, c] of [['0%', primary(0.28)], ['55%', primary(0.07)], ['100%', primary(0)]]) { const st = NS('stop', { offset: o }); st.setAttribute('stop-color', c); grad.append(st); }
+    const orbitGrad = NS('linearGradient', { id: 'orbitStroke', x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
+    for (const [o, c] of [['0%', primary(0.55)], ['50%', teal(0.48)], ['100%', primary(0.55)]]) { const st = NS('stop', { offset: o }); st.setAttribute('stop-color', c); orbitGrad.append(st); }
+    defs.append(grad); defs.append(orbitGrad);
     svg.append(defs);
-    svg.append(NS('circle', { cx: '0', cy: '0', r: '146', fill: 'url(#hubGlow)' }));
-    svg.append(NS('circle', { class: 'ring-inner', cx: '0', cy: '0', r: '74', fill: 'none', stroke: purple(0.45), 'stroke-width': '1.5' }));
-    svg.append(NS('ellipse', { class: 'ring-orbit', cx: '0', cy: '0', rx: '172', ry: '118', fill: 'none', stroke: purple(0.45), 'stroke-width': '1.5', 'stroke-dasharray': '4 6' }));
-    for (const n of ORBIT_NODES) {
-      svg.append(NS('line', { class: 'hub-spoke', 'data-spoke': n.id, x1: '0', y1: '0', x2: n.dx, y2: n.dy, stroke: purple(0.5), 'stroke-width': '1.5' }));
-    }
-    HubSvg.spokes = svg;
+    svg.append(NS('circle', { cx: '0', cy: '0', r: '180', fill: 'url(#hubGlow)' }));
+    svg.append(NS('circle', { class: 'ring-inner', cx: '0', cy: '0', r: '80', fill: 'none', stroke: primary(0.32), 'stroke-width': '1.5', 'stroke-dasharray': '1 6', 'stroke-linecap': 'round' }));
+    svg.append(NS('ellipse', { class: 'ring-outer', cx: '0', cy: '0', rx: ORBIT.rx + 18, ry: ORBIT.ry + 16, fill: 'none', stroke: primary(0.12), 'stroke-width': '1' }));
+    svg.append(NS('ellipse', { class: 'ring-orbit', cx: '0', cy: '0', rx: ORBIT.rx, ry: ORBIT.ry, fill: 'none', stroke: 'url(#orbitStroke)', 'stroke-width': '1.5', 'stroke-dasharray': '2 8', 'stroke-linecap': 'round' }));
+    ORBIT_NODES.forEach((n, i) => {
+      const pos = ORBIT_POINTS[i];
+      svg.append(NS('line', { class: 'hub-spoke', 'data-spoke': n.id, x1: '0', y1: '0', x2: pos.dx, y2: pos.dy, stroke: primary(0.32), 'stroke-width': '1.25', 'stroke-dasharray': '3 5', 'stroke-linecap': 'round' }));
+    });
+    hubSpokes = svg;
     holder.current.append(svg);
-    return () => { HubSvg.spokes = null; svg.remove(); };
+    return () => { hubSpokes = null; svg.remove(); };
   }, []);
   return <span ref={holder} />;
 }
-function svgHolderBridge() { return null; }
 
 export function HubSubhead({ s, activeId, title, badge }) {
-  const items = ORBIT_NODES.filter((n) => n.id !== 'settings');
+  const items = ORBIT_NODES;
   const u = S.store.ui;
   return (
     <div className="hub-subhead">
@@ -214,7 +255,6 @@ export function HubSubhead({ s, activeId, title, badge }) {
             className={`hub-sw${n.id === activeId ? ' on' : ''}`} data-k={`sw-${n.id}`}
             aria-current={n.id === activeId ? 'page' : null}
             onClick={() => {
-              if (n.id === 'settings') { u2Clear(); S.show(u.lastSettings || 'model'); return; }
               if (n.id !== 'task') u.taskDetail = null;
               u.hubView = n.id; S.refresh();
             }}><Ico m={HUB_SVG[n.id]} /></button>
@@ -284,12 +324,12 @@ export { BtnAsk };
 
 // ---- Task (list + detail)
 export const DEFAULT_STEPS = [
-  { num: 1, phase: 'PHASE 1 · START', label: '1. Get the MR', sub: 'No rating needed', state: 'done', logLabel: 'Codexia Code Review', logTime: '00:08:20', single: false, api: false, fe: false },
-  { num: 2, phase: 'PHASE 2 · PLANNING', label: '2. User Story', sub: 'No rating needed', state: 'done', logLabel: 'Understanding User Story', logTime: '00:11:05', single: false, api: false, fe: false },
-  { num: 3, phase: 'PHASE 2 · PLANNING', label: '3. Technical Docs', sub: 'Rating required · In progress', state: 'active', logLabel: 'Technical Docs Review', logTime: '00:12:38', single: true, api: true, fe: true },
-  { num: 4, phase: 'PHASE 2 · PLANNING', label: '4. API Docs', sub: 'Rating required (API / Single)', state: 'pending', logLabel: 'API Docs Review', logTime: '--:--:--', single: true, api: true, fe: false },
-  { num: 5, phase: 'PHASE 2 · PLANNING', label: '5. Grill Me', sub: 'Rating required', state: 'pending', logLabel: 'Grill Me', logTime: '--:--:--', single: true, api: true, fe: true },
-  { num: 6, phase: 'PHASE 3 · IMPLEMENTATION', label: '6. Code', sub: 'Locked until planning is done', state: 'locked', logLabel: 'Code Review & Implementation', logTime: '--:--:--', single: true, api: true, fe: true },
+  { num: 1, phase: 'PHASE 1 · START', label: 'Get the MR', sub: 'No rating needed', state: 'done', logLabel: 'Codexia Code Review', logTime: '00:08:20', single: false, api: false, fe: false },
+  { num: 2, phase: 'PHASE 2 · PLANNING', label: 'User Story', sub: 'Rating required', state: 'done', logLabel: 'Understanding User Story', logTime: '00:11:05', single: true, api: true, fe: true },
+  { num: 3, phase: 'PHASE 2 · PLANNING', label: 'Technical Docs', sub: 'Rating required · In progress', state: 'active', logLabel: 'Technical Docs Review', logTime: '00:12:38', single: true, api: true, fe: true },
+  { num: 4, phase: 'PHASE 2 · PLANNING', label: 'API Docs', sub: 'Rating required (API / Single)', state: 'pending', logLabel: 'API Docs Review', logTime: '--:--:--', single: true, api: true, fe: false },
+  { num: 5, phase: 'PHASE 2 · PLANNING', label: 'Grill Me', sub: 'Rating required', state: 'pending', logLabel: 'Grill Me', logTime: '--:--:--', single: true, api: true, fe: true },
+  { num: 6, phase: 'PHASE 3 · IMPLEMENTATION', label: 'Code', sub: 'Locked until planning is done', state: 'locked', logLabel: 'Code Review & Implementation', logTime: '--:--:--', single: true, api: true, fe: true },
 ];
 export const makeSteps = (doneUpTo, activeNum, activeLog = '00:12:38') => DEFAULT_STEPS.map((x) => ({
   ...x,
@@ -418,90 +458,203 @@ function OrchestrationTree() {
 
 // The user story behind the task: the whole spec, rendered as the reference's story detail.
 export const USER_STORY = {
-  crumb: ['TASK', 'Miscellaneous Tasks', 'Sprint 11', 'Code Refactor and API Deployment'],
+  crumb: ['TASK', 'Miscellaneous Tasks', 'Sprint 11', 'UI-FORMAT-002'],
   state: 'Closed', when: 'Issue created 4 months ago', by: 'Manish dahal',
-  title: 'API and Backend Deployment',
-  intro: 'As a backend developer,\nI want to include tasks related to deployment discussions, and execution,\nso that the API and backend deployment is smooth, efficient, and aligned with best practices.',
-  criteria: [
-    { h: '1. Deployment Strategy and Planning', items: [
-      'Collaborate with stakeholders to define deployment strategies, including blue-green deployments or rolling updates.',
-      'Research deployment best practices, including zero-downtime deployment and rollback mechanisms.',
-      'Document deployment strategies, tools, and configurations to ensure clarity and consistency.',
+  uuid: 'e86c7750-1186-4902-aaca-0ab794593c69',
+  code: 'UI-FORMAT-002',
+  title: 'USER STORY >> Display Quantity Values in Comma-Formatted Numbers',
+  acceptance: [
+    'All quantity values display comma-separated formatting (e.g., 1000 → 1,000, 1000000 → 1,000,000)',
+    'Whole-number decimals are trimmed: 12.00 → 12, 1000.00 → 1,000',
+    'Meaningful decimals are preserved: 12.50 → 12.5 (trailing zero after a non-zero decimal is dropped, but the significant decimal remains)',
+    'Formatting is applied via a single shared/reusable utility function (e.g., formatQuantity() using Intl.NumberFormat with minimumFractionDigits: 0 / maximumFractionDigits: 2) instead of duplicated inline logic',
+    'Underlying raw numeric values remain unchanged in state, database, and API payloads — only the display layer is affected',
+    'Editable input fields (if any) format on blur/display and unformat (raw value) on focus/edit',
+    'Negative numbers are formatted correctly (e.g., -1000 → -1,000, -12.50 → -12.5)',
+    'Zero is displayed as 0, not 0.00',
+    'No regressions in sorting, filtering, or calculations that rely on the raw numeric value',
+    'Formatting is consistently applied across all UI components: tables, cards, detail views, forms (read-only state), tooltips, exports, and PDFs',
+  ],
+  details: [
+    { h: 'Business Rules', items: [
+      'Quantity formatting must use locale-aware thousand separators (commas for en-US locale)',
+      'Display layer formatting must not alter the underlying numeric data stored in state, database, or transmitted via API',
+      'Decimal precision should show up to 2 decimal places maximum, with trailing zeros removed when not meaningful',
+      "The formatQuantity() utility function must use Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) for consistent formatting",
+      'Editable quantity fields must display formatted values when not in focus and raw values when being edited',
     ] },
-    { h: '2. CI/CD Pipeline Setup and Optimization', items: [
-      'Work with DevOps to set up CI/CD pipelines for automated builds, testing, and deployments.',
-      'Optimize the pipeline for performance, ensuring minimal deployment time and robust error handling.',
-      'Document the CI/CD process, including triggers, stages, and rollback procedures.',
+    { h: 'Dependencies', items: [
+      'Implementation of a shared utility function (e.g., formatQuantity()) using Intl.NumberFormat; Existing quantity fields across all UI components (tables, cards, detail views, forms, tooltips, exports, PDFs)',
     ] },
-    { h: '3. Infrastructure and Environment Configuration', items: [
-      'Define and configure infrastructure requirements, including server setup, load balancers, and database connections.',
-      'Ensure consistency across development, staging, and production environments.',
-      'Document infrastructure configurations, including environment variables and secret management.',
-    ] },
-    { h: '4. Monitoring and Alerting Setup', items: [
-      'Research and implement monitoring tools to track API performance and availability post-deployment (e.g., Prometheus, ELK Stack).',
-      'Set up alerting mechanisms for critical metrics like response times, error rates, and resource utilization.',
-      'Document monitoring and alerting configurations for team reference and ongoing maintenance.',
-    ] },
-    { h: '5. Security and Compliance Checks', items: [
-      'Implement security measures, including SSL/TLS certificates, API gateways, and firewall rules.',
-      'Conduct compliance checks to ensure adherence to data protection and security regulations.',
-      'Document security and compliance configurations and processes for audit readiness.',
-    ] },
-    { h: '6. Performance and Load Testing', items: [
-      'Conduct performance and load testing to ensure the API can handle expected traffic and scale accordingly.',
-      'Optimize deployment configurations based on load testing results to improve performance.',
-      'Document load testing procedures, results, and any optimizations made.',
-    ] },
-    { h: '7. Rollback and Recovery Procedures', items: [
-      'Define and implement rollback strategies to quickly revert deployments in case of issues.',
-      'Document rollback procedures, including automated and manual recovery steps.',
-      'Test rollback mechanisms regularly to ensure reliability during critical incidents.',
-    ] },
-    { h: '8. Knowledge Sharing and Documentation', items: [
-      'Document deployment processes, tools, and configurations for team accessibility.',
-      'Create shared resources like deployment guides, checklists, and playbooks.',
-      'Conduct knowledge-sharing sessions or demos to align the team on deployment strategies and best practices.',
-    ] },
-    { h: '9. Task Tracking and Updates', items: [
-      'Break down deployment tasks into actionable items in tracking tools like Jira or Trello.',
-      'Provide regular updates on deployment progress, status, and blockers during standups.',
-    ] },
-    { h: '10. Collaboration Across Teams', items: [
-      'Engage in discussions with DevOps, QA, and frontend teams to ensure seamless deployment processes.',
-      'Collaborate on setting up staging environments, deployment schedules, and contingency plans.',
-    ] },
+  ],
+  fields: [
+    { name: 'Quantity', type: 'Decimal/Integer', min: 'NA', max: 'NA', mandatory: 'True', remarks: 'Numeric value representing quantity; displayed with comma separators and trimmed decimals; underlying value remains unchanged' },
   ],
 };
 
+// The technical design document for the task, shown when the Technical Docs step is selected.
+export const TECHNICAL_DOC = {
+  meta: [
+    ['Technical Doc UUID:', '7f3a2c90-5b41-4e7a-9c1d-2f8b6a0e4d13'],
+    ['Doc Code:', 'TD-QUOTE-014'],
+    ['Technical Doc Title:', 'Technical Design — Quote Internal-Note Files (Backend)'],
+  ],
+  descriptionHeading: 'Technical Doc Description:',
+  description: [
+    { h: 'Implementation:', items: [
+      '`QuoteFile.isInternalNote` **(default false)** — no migration (rolled out separately, per plan).',
+      'DTOs `internalNoteFiles` (draft + final): array, max 10, unique fileName, extension check; `url` never read.',
+      'Vendors `VendorRfqsService.reconcileInternalNoteFiles`: omit = keep, array = replace, [] = clear; new files moved from temp to `quotes/{rfqNumber}`; dropped files removed from S3 best-effort after commit (logged).',
+      '`deleteQuotePart`: collects internal files for part + descendants, best-effort S3 cleanup after delete.',
+      'Specs: `docs/specs/quote-internal-note-files/`.',
+    ] },
+    { h: 'Tests:', items: [
+      'New: `internal-note-file.dto.spec`, `vendor-rfqs.service.internal-note-files.spec`, `common/internal-note-guards.spec`, `quote-part-serializer-internal-files.spec`.',
+      'Full baseline (once): only failures were 2 `deleteQuotePart` tests (fixed) + ai-pilot suites (P3, missing zod/ai deps, pre-existing).',
+      'Scoped runs green; coverage on touched new files 100% (`app.controller`, `guard`, `filter`), dto/serializer >80%.',
+      'Lint: touched files clean (only 3 pre-existing warnings in untouched files).',
+    ] },
+  ],
+  additional: [
+    { h: 'Business Rules:', items: [
+      'A quote can hold at most 10 internal-note files; file names must be unique.',
+      'Only allowed extensions are accepted; links are never exposed or read.',
+      'Internal-note files stay attached to draft and final quote DTOs; clearing the array removes all files.',
+      'Dropped files are removed from S3 best-effort after the commit is logged.',
+      '`deleteQuotePart` cascades cleanup to parts and descendants.',
+    ] },
+    { h: 'Dependencies:', items: [
+      'Quote DTOs (`internalNoteFiles` for draft + final), `VendorRfqsService`, `QuotePart` / `PartFile` listeners, S3 storage adapter.',
+    ] },
+  ],
+  fields: {
+    heading: 'Associated Fields:',
+    columns: ['Name', 'Data Type', 'Min Length/Min Value', 'Max Length/Max Value', 'Is Mandatory?', 'Remarks'],
+    rows: [
+      ['isInternalNote', 'Boolean', 'NA', 'NA', 'False', 'Defaults to false; marks a quote file as an internal note. No migration — rolled out separately.'],
+      ['internalNoteFiles', 'Array<Object>', 'NA', '10', 'False', 'Unique fileName; extension check enforced; url is never read or returned.'],
+      ['fileName', 'String', '1', '255', 'True', 'Stored under quotes/{rfqNumber}; omitting it from an update keeps the existing file.'],
+      ['quotePartId', 'UUID', 'NA', 'NA', 'True', 'Owns the internal-note files; deleting it runs best-effort S3 cleanup.'],
+    ],
+  },
+};
+
+// The API document for the task, shown when the API Docs step is selected.
+export const API_DOC = {
+  meta: [
+    ['API Doc UUID:', 'c91d4e62-8a07-4b3f-b5e2-1d6c9f0a7b48'],
+    ['Doc Code:', 'API-QUOTE-014'],
+    ['API Doc Title:', 'API Specification — Quote Internal-Note Files'],
+  ],
+  descriptionHeading: 'API Doc Description:',
+  description: [
+    { h: 'Endpoints:', items: [
+      '`POST /quotes/{quoteId}/internal-note-files` — upload and attach internal-note files to a quote draft.',
+      '`PATCH /quotes/{quoteId}/internal-note-files` — replace the file list; omit to keep, [] to clear.',
+      '`DELETE /quotes/{quoteId}/parts/{partId}` — deletes the part and descendants with best-effort S3 cleanup.',
+    ] },
+    { h: 'Requests and Responses:', items: [
+      'Request body: `internalNoteFiles` array (max 10), each item `fileName` + uploaded file; unique names and allowed extensions are validated.',
+      'Draft and final quote responses return `internalNoteFiles`; `url` is never read or serialized.',
+      'Errors: 400 validation failure (extension, duplicate name, more than 10 files), 404 quote or part not found.',
+    ] },
+  ],
+  additional: [
+    { h: 'Business Rules:', items: [
+      'Omitted `internalNoteFiles` keeps existing files; an array replaces them; [] clears all files.',
+      'New files move from temp storage to `quotes/{rfqNumber}` after commit.',
+      'Dropped files are removed from S3 best-effort after the database commit is logged.',
+      'Quote parts and descendants are cleaned up on `deleteQuotePart`.',
+    ] },
+    { h: 'Dependencies:', items: [
+      'VendorRfqsService, QuoteFile entity, QuotePart serializer, S3 storage adapter, internal-note guard/filter.',
+    ] },
+  ],
+  fields: {
+    heading: 'Associated Fields:',
+    columns: ['Name', 'Data Type', 'Min Length/Min Value', 'Max Length/Max Value', 'Is Mandatory?', 'Remarks'],
+    rows: [
+      ['quoteId', 'UUID', 'NA', 'NA', 'True', 'Quote that owns the internal-note files.'],
+      ['internalNoteFiles', 'Array<Object>', '0', '10', 'False', 'Omit = keep, array = replace, [] = clear.'],
+      ['fileName', 'String', '1', '255', 'True', 'Unique within the quote; allowed extension required.'],
+      ['url', 'String', 'NA', 'NA', 'False', 'Never read, never returned by the API.'],
+      ['quotePartId', 'UUID', 'NA', 'NA', 'True', 'Part and descendants are cleaned up on delete.'],
+    ],
+  },
+};
+
+// The Grill Me step's clarification questions, asked before planning is signed off.
+export const GRILL_QUESTIONS = [
+  { id: 'auto-create', text: 'Should a policy be configured to enable or disable “automatic creation of tasks” when a trip or event is created?',
+    options: ['Enable task creation by default', 'Disable task creation by default', 'Enable for platform-wide activation only', 'Enable per-user preference only'] },
+  { id: 'status-events', text: 'Which Status Change events (for example CANCEL, COMPLETED) should trigger task creation?',
+    options: ['Create tasks for “COMPLETED” status', 'Create tasks for “CANCEL” status', 'Create tasks for “IN_PROGRESS” status', 'Do not create tasks on status change'] },
+  { id: 'max-frequency', text: 'What is the maximum frequency of tasks allowed for periodic events?',
+    options: ['Daily / Monthly frequency limit', 'Weekly frequency limit only', 'No frequency limit', 'Custom cron expression'] },
+  { id: 'duplicates', text: 'How should duplicate creation of tasks be handled?',
+    options: ['Disallow duplicate task creation', 'Allow duplicates with warning', 'Merge into existing open task', 'Deduplicate by event id only'] },
+  { id: 'timezone', text: 'Which timezone should apply when evaluating policy windows?',
+    options: ['Use system default timezone', 'Use user’s local timezone', 'Use tenant configured timezone', 'Use UTC for all evaluations'] },
+  { id: 'retroactive', text: 'Should policy changes apply retroactively to in-flight trips and events?',
+    options: ['Apply to new trips/events only', 'Apply retroactively to open trips', 'Prompt operator on publish', 'Schedule overnight backfill'] },
+  { id: 'exceptions', text: 'Who can approve policy exceptions outside the configured rules?',
+    options: ['Tenant admin only', 'Any project manager', 'Requester with dual approval', 'No exceptions allowed'] },
+  { id: 'notifications', text: 'Which notification methods should be used when task frequency changes?',
+    options: ['Email notification', 'System notification', 'SMS notification', 'No notification'] },
+];
+
 export const SAMPLE_TASKS = [
-  { id: 'mr-482', kind: 'USER STORY', summaryTitle: 'Quote internal-note files (backend)', desc: 'Compare current self-evaluation with a previous evaluation side-by-side on the admin edit page', notes: [{"h":"Implemented","items":["`QuoteFile.isInternalNote` **(default false)**. No migration (rolled out separately, per plan).","DTOs `internalNoteFiles` (draft + final): array, max 10, unique fileName, extension check; url never read.","Vendors `VendorRfqsService.reconcileInternalNoteFiles`: omit=keep, array=replace, []=clear; new files moved from temp to `quotes/{rfqNumber}`; dropped files removed from S3 best-effort after commit (logged).","`deleteQuotePart`: collects internal files for part + descendants, best-effort S3 cleanup after delete.","Specs: `docs/specs/quote-internal-note-files/`."]},{"h":"Tests","items":["New: internal-note-file.dto.spec, vendor-rfqs.service.internal-note-files.spec, common/internal-note-guards.spec, quote-part-serializer-internal-files.spec; updated app.controller.spec, quote.repository.spec, vendor-rfqs.service.spec (deleteQuotePart mocks).","Full baseline (once): only failures were 2 deleteQuotePart tests (fixed) + ai-pilot suites (P3, missing zod/ai deps, pre-existing).","Scoped runs green; coverage on touched new files 100% (app.controller, guard, filter), dto/serializer >80%.","Lint: touched files clean (only 3 pre-existing warnings in untouched files)."]},{"h":"Not done / notes","items":["Frontend items out of scope. `quote.repository.ts`/`vendor-rfqs.service.ts` file-level coverage not measured (huge files); new methods covered by specs.","Steering docs absent in repo `docs/prompt/steering`","parts-files tree builder reads PartFile (not quote_files), so no change needed; internal files blocked at the listeners that copy quote files into part files.","DB column must exist before deploy."]}], story: USER_STORY, code: 'MR !482', by: 'Codexia Agent', ago: '12 min ago', title: 'E2E: Add multi-currency wallet top-up flow', src: 'codexia/wallet-topup', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:47:12', step: 3, steps: makeSteps(2, 3, '00:12:38') },
-  { id: 'mr-479', code: 'MR !479', by: 'Orvix Agent', ago: '28 min ago', title: 'Fix OAuth PKCE token refresh race on system wake', src: 'orvix/auth-refresh', dst: 'main', status: 'Needs review', tone: 'cyan', logged: '00:24:10', step: 2, steps: makeSteps(1, 2, '00:09:42') },
-  { id: 'tsk-474', code: 'TSK #474', by: 'You', ago: '1 hr ago', title: 'Refine dark glassmorphism radial hub orbital interactions', src: 'ui/radial-hub', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:38:05', step: 4, steps: makeSteps(3, 4, '00:14:20') },
-  { id: 'mr-471', code: 'MR !471', by: 'Codexia Agent', ago: '2 hr ago', title: 'Add exponential backoff to webhook delivery worker', src: 'codexia/webhook-retry', dst: 'release/2.4', status: 'Ready to merge', tone: 'green', logged: '01:02:18', step: 5, steps: makeSteps(4, 5, '00:18:10') },
-  { id: 'tsk-468', code: 'TSK #468', by: 'Sprint Bot', ago: '3 hr ago', title: 'Migrate local session cache to WAL SQLite checkpointing', src: 'infra/sqlite-wal', dst: 'main', status: 'Planning', tone: 'purple', logged: '00:15:44', step: 2, steps: makeSteps(1, 2, '00:07:19') },
-  { id: 'mr-463', code: 'MR !463', by: 'Sarah Agent', ago: '5 hr ago', title: 'Audit global talk & ask hotkeys conflict on Windows 11', src: 'fix/win-hotkeys', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:31:50', step: 3, steps: makeSteps(2, 3, '00:10:15') },
-  { id: 'tsk-459', code: 'TSK #459', by: 'You', ago: 'Yesterday', title: 'Optimize Parakeet voice model cold-start initialization', src: 'perf/voice-preload', dst: 'main', status: 'Waiting input', tone: 'cyan', logged: '00:19:03', step: 3, steps: makeSteps(2, 3, '00:06:51') },
-  { id: 'mr-452', code: 'MR !452', by: 'Codexia Agent', ago: 'Yesterday', title: 'Add CSV and PDF export for monthly billing ledger', src: 'codexia/ledger-export', dst: 'main', status: 'Changes requested', tone: 'red', logged: '00:54:27', step: 5, steps: makeSteps(4, 5, '00:16:04') },
-  { id: 'tsk-447', code: 'TSK #447', by: 'You', ago: '2 days ago', title: 'Wire Second Brain markdown wiki backlink indexer', src: 'feat/sb-backlinks', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:29:40', step: 3, steps: makeSteps(2, 3, '00:11:30') },
-  { id: 'mr-441', code: 'MR !441', by: 'Ultren Agent', ago: '3 days ago', title: 'Harden command safety sandbox rules for PowerShell scripts', src: 'sec/ps-safety', dst: 'main', status: 'Approved', tone: 'green', logged: '01:12:09', step: 6, steps: makeSteps(5, 6, '00:21:45') },
+  { id: 'mr-482', kind: 'USER STORY', summaryTitle: 'Quote internal-note files (backend)', desc: 'Compare current self-evaluation with a previous evaluation side-by-side on the admin edit page', notes: [{"h":"Implemented","items":["`QuoteFile.isInternalNote` **(default false)**. No migration (rolled out separately, per plan).","DTOs `internalNoteFiles` (draft + final): array, max 10, unique fileName, extension check; url never read.","Vendors `VendorRfqsService.reconcileInternalNoteFiles`: omit=keep, array=replace, []=clear; new files moved from temp to `quotes/{rfqNumber}`; dropped files removed from S3 best-effort after commit (logged).","`deleteQuotePart`: collects internal files for part + descendants, best-effort S3 cleanup after delete.","Specs: `docs/specs/quote-internal-note-files/`."]},{"h":"Tests","items":["New: internal-note-file.dto.spec, vendor-rfqs.service.internal-note-files.spec, common/internal-note-guards.spec, quote-part-serializer-internal-files.spec; updated app.controller.spec, quote.repository.spec, vendor-rfqs.service.spec (deleteQuotePart mocks).","Full baseline (once): only failures were 2 deleteQuotePart tests (fixed) + ai-pilot suites (P3, missing zod/ai deps, pre-existing).","Scoped runs green; coverage on touched new files 100% (app.controller, guard, filter), dto/serializer >80%.","Lint: touched files clean (only 3 pre-existing warnings in untouched files)."]},{"h":"Not done / notes","items":["Frontend items out of scope. `quote.repository.ts`/`vendor-rfqs.service.ts` file-level coverage not measured (huge files); new methods covered by specs.","Steering docs absent in repo `docs/prompt/steering`","parts-files tree builder reads PartFile (not quote_files), so no change needed; internal files blocked at the listeners that copy quote files into part files.","DB column must exist before deploy."]}], story: USER_STORY, code: 'MR !482', project: 'Wallet', pic: 'projects/wallet.svg', by: 'Codexia Agent', ago: '12 min ago', title: 'E2E: Add multi-currency wallet top-up flow', src: 'codexia/wallet-topup', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:47:12', step: 3, steps: makeSteps(2, 3, '00:12:38') },
+  { id: 'mr-479', code: 'MR !479', project: 'Auth', pic: 'projects/auth.svg', by: 'Orvix Agent', ago: '28 min ago', title: 'Fix OAuth PKCE token refresh race on system wake', src: 'orvix/auth-refresh', dst: 'main', status: 'Needs review', tone: 'cyan', logged: '00:24:10', step: 2, steps: makeSteps(1, 2, '00:09:42') },
+  { id: 'tsk-474', code: 'TSK #474', project: 'Orvix Hub', pic: 'projects/hub.svg', by: 'You', ago: '1 hr ago', title: 'Refine dark glassmorphism radial hub orbital interactions', src: 'ui/radial-hub', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:38:05', step: 4, steps: makeSteps(3, 4, '00:14:20') },
+  { id: 'mr-471', code: 'MR !471', project: 'Webhooks', pic: 'projects/webhooks.svg', by: 'Codexia Agent', ago: '2 hr ago', title: 'Add exponential backoff to webhook delivery worker', src: 'codexia/webhook-retry', dst: 'release/2.4', status: 'Ready to merge', tone: 'green', logged: '01:02:18', step: 5, steps: makeSteps(4, 5, '00:18:10') },
+  { id: 'tsk-468', code: 'TSK #468', project: 'Infra', pic: 'projects/infra.svg', by: 'Sprint Bot', ago: '3 hr ago', title: 'Migrate local session cache to WAL SQLite checkpointing', src: 'infra/sqlite-wal', dst: 'main', status: 'Planning', tone: 'purple', logged: '00:15:44', step: 2, steps: makeSteps(1, 2, '00:07:19') },
+  { id: 'mr-463', code: 'MR !463', project: 'Desktop', pic: 'projects/desktop.svg', by: 'Sarah Agent', ago: '5 hr ago', title: 'Audit global talk & ask hotkeys conflict on Windows 11', src: 'fix/win-hotkeys', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:31:50', step: 3, steps: makeSteps(2, 3, '00:10:15') },
+  { id: 'tsk-459', code: 'TSK #459', project: 'Voice', pic: 'projects/voice.svg', by: 'You', ago: 'Yesterday', title: 'Optimize Parakeet voice model cold-start initialization', src: 'perf/voice-preload', dst: 'main', status: 'Waiting input', tone: 'cyan', logged: '00:19:03', step: 3, steps: makeSteps(2, 3, '00:06:51') },
+  { id: 'mr-452', code: 'MR !452', project: 'Billing', pic: 'projects/billing.svg', by: 'Codexia Agent', ago: 'Yesterday', title: 'Add CSV and PDF export for monthly billing ledger', src: 'codexia/ledger-export', dst: 'main', status: 'Changes requested', tone: 'red', logged: '00:54:27', step: 5, steps: makeSteps(4, 5, '00:16:04') },
+  { id: 'tsk-447', code: 'TSK #447', project: 'Second Brain', pic: 'projects/brain.svg', by: 'You', ago: '2 days ago', title: 'Wire Second Brain markdown wiki backlink indexer', src: 'feat/sb-backlinks', dst: 'main', status: 'Review in progress', tone: 'amber', logged: '00:29:40', step: 3, steps: makeSteps(2, 3, '00:11:30') },
+  { id: 'mr-441', code: 'MR !441', project: 'Security', pic: 'projects/security.svg', by: 'Ultren Agent', ago: '3 days ago', title: 'Harden command safety sandbox rules for PowerShell scripts', src: 'sec/ps-safety', dst: 'main', status: 'Approved', tone: 'green', logged: '01:12:09', step: 6, steps: makeSteps(5, 6, '00:21:45') },
 ];
 
 function TaskCard({ t }) {
+  const project = t.project ?? 'Workspace';
+  const pic = t.pic ?? 'projects/hub.svg';
+  const steps = t.steps ?? DEFAULT_STEPS;
+  const done = steps.filter((x) => x.state === 'done').length;
+  const active = steps.find((x) => x.state === 'active') ?? steps.find((x) => x.state === 'pending') ?? steps[steps.length - 1];
   return (
     <button type="button" className="px tcard" role="listitem" data-k={`task-${t.id}`}
+      aria-label={`${project}, ${t.code}: ${t.title} — ${t.status}`}
       onClick={() => { const u = S.store.ui; u.taskDetail = t.id; u.taskStep = t.step ?? 3; u.taskRunning = true; S.refresh(); }}>
-      <span className={`tcard-ico ${t.tone}`}><Ico m={TASK_SVG.branch} /></span>
-      <div className="tcard-main">
-        <div className="tcard-meta">{t.code} • opened by <b>{t.by}</b> • {t.ago}</div>
-        <div className="tcard-title">{t.title}</div>
-        <div className="tcard-pills">
-          <span className="tpill branch">{t.src}</span>
-          <span className="tarrow" aria-hidden="true">→</span>
-          <span className="tpill branch">{t.dst}</span>
-          <span className={`tpill status ${t.tone}`}>{t.status}</span>
-        </div>
-      </div>
+      <span className="tcard-cover" aria-hidden="true">
+        <img src={pic} alt="" draggable="false" />
+      </span>
+      <span className="tcard-body">
+        <span className="tcard-top">
+          <span className="tcard-project">{project}</span>
+          <span className="tcard-code">{t.code}</span>
+          <span className={`tcard-status ${t.tone}`}><i aria-hidden="true" />{t.status}</span>
+        </span>
+        <span className="tcard-title">{t.title}</span>
+        <span className="tcard-byline">opened by <b>{t.by}</b><span className="tsep" aria-hidden="true">·</span><span className="tcard-when"><Clock3 size={11} aria-hidden="true" />{t.ago}</span></span>
+        <span className="tcard-bottom">
+          <span className="tbranch" title={`${t.src} → ${t.dst}`}>
+            <GitBranch size={13} aria-hidden="true" />
+            <span className="tbranch-src">{t.src}</span>
+            <ArrowRight size={12} aria-hidden="true" className="tbranch-arrow" />
+            <span className="tbranch-dst">{t.dst}</span>
+          </span>
+          <span className="tcard-right">
+            <span className="tprog" title={`Review progress: ${done} of ${steps.length}${active ? ` · ${active.label}` : ''}${t.logged ? ` · ${t.logged} logged` : ''}`}>
+              <span className="tprog-bars" aria-hidden="true">
+                {steps.map((x, i) => <i key={x.num ?? i} className={x.state === 'done' ? 'done' : x.state === 'active' ? 'on' : ''} />)}
+              </span>
+              <span className="tprog-num">{done}<span>/{steps.length}</span></span>
+            </span>
+            <span className="tcard-open" aria-hidden="true"><ArrowUpRight size={14} /></span>
+          </span>
+        </span>
+      </span>
     </button>
   );
 }
@@ -559,35 +712,35 @@ function TdHead({ t }) {
   const isMr = /^mr/i.test(String(t.id)) || /^MR/i.test(t.code ?? '');
   return (
     <Card className="td-head-card">
-      <div className="td-head-toolbar">
-        <Button variant="ghost" size="mini" className="td-head-back" data-k="td-back"
-          onClick={() => { u.taskDetail = null; S.refresh(); }}><ArrowLeft />Tasks</Button>
-        <div className="td-head-toolbar-right">
-          <Badge variant="outline" className={`td-head-status ${t.tone ?? 'amber'}`}>
-            <span className="td-status-dot" aria-hidden="true" />
-            {t.status}
-          </Badge>
-          <Badge variant="outline" className="td-head-time" title={`Time logged: ${logged}`}>
-            <Clock3 />
-            {formatDuration(logged)}
-          </Badge>
-        </div>
-      </div>
       <div className="td-head-body">
+        <Button variant="ghost" size="iconSm" className="td-head-back" data-k="td-back" aria-label="Back to tasks" title="Back to tasks"
+          onClick={() => { u.taskDetail = null; S.refresh(); }}><ArrowLeft /></Button>
         <span className="td-head-icon" aria-hidden="true">
           {isMr ? <GitPullRequest /> : <ListChecks />}
         </span>
         <div className="td-head-info">
-          <div className="td-head-meta-row">
-            <span className="td-code">{t.code}</span>
-            <span className="td-id">#{t.id}</span>
-            {t.kind ? (
-              t.story
-                ? <Button variant="text" className="td-kind td-kind-link" data-k="td-story" title="Open the user story"
-                    onClick={() => { u.hubView = 'userstory'; S.refresh(); }}>{t.kind}<ArrowUpRight /></Button>
-                : <Badge variant="secondary" className="td-kind">{t.kind}</Badge>
-            ) : null}
-            <span className="td-branch"><GitBranch /><span>{t.src}</span><ArrowRight /><b>{t.dst}</b></span>
+          <div className="td-head-topline">
+            <div className="td-head-meta-row">
+              <span className="td-code">{t.code}</span>
+              <span className="td-id">#{t.id}</span>
+              {t.kind ? (
+                t.story
+                  ? <Button variant="text" className="td-kind td-kind-link" data-k="td-story" title="Open the user story"
+                      onClick={() => { u.hubView = 'userstory'; S.refresh(); }}>{t.kind}<ArrowUpRight /></Button>
+                  : <Badge variant="secondary" className="td-kind">{t.kind}</Badge>
+              ) : null}
+              <span className="td-branch"><GitBranch /><span>{t.src}</span><ArrowRight /><b>{t.dst}</b></span>
+            </div>
+            <div className="td-head-toolbar-right">
+              <Badge variant="outline" className={`td-head-status ${t.tone ?? 'amber'}`}>
+                <span className="td-status-dot" aria-hidden="true" />
+                {t.status}
+              </Badge>
+              <Badge variant="outline" className="td-head-time" title={`Time logged: ${logged}`}>
+                <Clock3 />
+                {formatDuration(logged)}
+              </Badge>
+            </div>
           </div>
           <div className="td-head-title">{t.title}</div>
           <div className="td-head-desc"><Txt text={t.desc ?? `Compare and rate this ${t.kind ? t.kind.toLowerCase() : 'task'} — ${t.src} → ${t.dst}, then log the time spent on the right.`} /></div>
@@ -597,29 +750,186 @@ function TdHead({ t }) {
   );
 }
 
+// The user story spec: UUID, code, title, acceptance criteria, additional details and fields.
+function StoryDetails({ story }) {
+  return (
+    <div className="story-detail">
+      <div className="story-sec">
+        <div className="story-kv"><span>User Story UUID:</span><b>{story.uuid}</b></div>
+        <div className="story-kv"><span>Story Code:</span><b>{story.code}</b></div>
+        <div className="story-kv"><span>User Story Title:</span><b>{story.title}</b></div>
+      </div>
+      <div className="story-sec">
+        <div className="sum-h">User Story Description:</div>
+        <div className="story-crit">
+          <div className="story-subh">Acceptance Criteria:</div>
+          <ul className="sum-list">
+            {story.acceptance.map((it, i) => <li key={i}><Txt text={it} /></li>)}
+          </ul>
+        </div>
+      </div>
+      <div className="story-sec">
+        <div className="sum-h">Additional Details:</div>
+        {story.details.map((d) => (
+          <div className="story-crit" key={d.h}>
+            <div className="story-subh">{d.h}:</div>
+            <ul className="sum-list">
+              {d.items.map((it, i) => <li key={i}><Txt text={it} /></li>)}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="story-sec">
+        <div className="sum-h">Associated Fields:</div>
+        <div className="story-table-wrap">
+          <table className="td-table story-fields">
+            <thead>
+              <tr>
+                <th>Name</th><th>Data Type</th><th>Min Length/Min Value</th><th>Max Length/Max Value</th><th>Is Mandatory?</th><th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {story.fields.map((f) => (
+                <tr key={f.name}>
+                  <td>{f.name}</td><td>{f.type}</td><td>{f.min}</td><td>{f.max}</td><td>{f.mandatory}</td><td>{f.remarks}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// A technical or API document spec, rendered in the same layout as the user story detail.
+function SpecDetails({ spec }) {
+  return (
+    <div className="story-detail">
+      <div className="story-sec">
+        {spec.meta.map(([label, value]) => (
+          <div className="story-kv" key={label}><span>{label}</span><b>{value}</b></div>
+        ))}
+      </div>
+      <div className="story-sec">
+        <div className="sum-h">{spec.descriptionHeading}</div>
+        {spec.description.map((g) => (
+          <div className="story-crit" key={g.h}>
+            <div className="story-subh">{g.h}</div>
+            <ul className="sum-list">
+              {g.items.map((it, i) => <li key={i}><Txt text={it} /></li>)}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {spec.additional?.length ? (
+        <div className="story-sec">
+          <div className="sum-h">Additional Details:</div>
+          {spec.additional.map((g) => (
+            <div className="story-crit" key={g.h}>
+              <div className="story-subh">{g.h}</div>
+              <ul className="sum-list">
+                {g.items.map((it, i) => <li key={i}><Txt text={it} /></li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {spec.fields ? (
+        <div className="story-sec">
+          <div className="sum-h">{spec.fields.heading ?? 'Associated Fields:'}</div>
+          <div className="story-table-wrap">
+            <table className="td-table story-fields">
+              <thead>
+                <tr>{spec.fields.columns.map((c) => <th key={c}>{c}</th>)}</tr>
+              </thead>
+              <tbody>
+                {spec.fields.rows.map((r) => (
+                  <tr key={r[0]}>{r.map((cell, i) => <td key={i}>{cell}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 // The mid card: a generated summary of where the review stands (bullets with `code` chips),
 // the agent chat under it, and the ask bar.
 function SummaryCard({ s, t, activeStep }) {
   const u = S.store.ui;
   const chatName = (who) => (who === 'me' ? 'You' : s.name ?? 'Orvix');
   const logLabel = activeStep.logLabel;
-  const msgs = (u.chat[t.id] ??= [{
-    who: 'ai',
-    text: `This is ${t.by}'s ${logLabel}, exactly as it arrived. Ask for a change — "explain the FX cache", "add an idempotency section", "cut it to the key points" — and I'll edit it in place.`,
-  }]);
+  const storyStep = activeStep.num === 2;
+  const grillStep = activeStep.num === 5;
+  const story = t.story ?? USER_STORY;
+  const docSpec = activeStep.num === 3 ? (t.techDoc ?? TECHNICAL_DOC) : activeStep.num === 4 ? (t.apiDoc ?? API_DOC) : null;
+  const specTitle = storyStep ? `User Story — ${story.code}` : docSpec ? `${activeStep.label} — ${docSpec.meta[1][1]}` : `Summary — ${t.summaryTitle ?? t.code}`;
+  const g = (u.grill ??= { answers: {}, notes: {}, saved: {}, savedNotes: {}, openNotes: new Set() });
+  const openNotes = (g.openNotes ??= new Set());
+  const grillStatus = (q) => {
+    const ans = g.answers[q.id];
+    const saved = !!ans && g.saved?.[q.id] === ans && (g.notes?.[q.id] ?? '') === (g.savedNotes?.[q.id] ?? '');
+    return saved ? 'saved' : ans ? 'answered' : 'pending';
+  };
+  const grillAnswered = GRILL_QUESTIONS.filter((q) => g.answers[q.id]).length;
+  const grillSaved = GRILL_QUESTIONS.filter((q) => g.saved?.[q.id]).length;
+  const grillDirty = GRILL_QUESTIONS.some((q) => (g.answers[q.id] ?? '') !== (g.saved?.[q.id] ?? '') || (g.notes[q.id] ?? '') !== (g.savedNotes?.[q.id] ?? ''));
+  const saveGrill = () => {
+    g.saved = { ...g.answers };
+    g.savedNotes = { ...g.notes };
+    const n = GRILL_QUESTIONS.filter((q) => g.saved[q.id]).length;
+    S.note(`Saved ${n} of ${GRILL_QUESTIONS.length} Grill Me answers to Refine.`);
+    S.refresh();
+  };
+  const jumpToQuestion = (id) => {
+    const body = document.querySelector('.grill-body');
+    const el = document.getElementById(`grill-q-${id}`);
+    if (!body || !el) return;
+    body.scrollTo({ top: el.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 6, behavior: 'smooth' });
+  };
+  const chatKey = `${t.id}:${activeStep.num}`;
+  const intro = storyStep
+    ? `This is ${t.by}'s user story ${story.code}, exactly as it arrived. Ask for a change — "tighten the acceptance criteria", "add a business rule", "cut it to the key points" — and I'll edit it in place.`
+    : `This is ${t.by}'s ${logLabel}, exactly as it arrived. Ask for a change — "explain the FX cache", "add an idempotency section", "cut it to the key points" — and I'll edit it in place.`;
+  const msgs = (u.chat[chatKey] ??= [{ who: 'ai', text: intro }]);
   const logRef = useRef(null);
   useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; });
   const input = useRef(null);
+  const fileRef = useRef(null);
+  const [dragOver, setDragOver] = useState(false);
+  const filesByChat = (u.tdAskFiles ??= {});
+  const files = (filesByChat[chatKey] ??= []);
+  const addFiles = (list) => {
+    const incoming = [...(list ?? [])].filter((f) => f && String(f.type || '').startsWith('image/'));
+    if (!incoming.length) return;
+    const room = Math.max(0, 4 - files.length);
+    if (incoming.length > room) S.note('Up to 4 images per message.', true);
+    for (const f of incoming.slice(0, room)) {
+      if (f.size > 5 * 1024 * 1024) { S.note(`${f.name || 'Image'} is over 5 MB.`, true); continue; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        files.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: f.name || 'screenshot.png', dataUrl: String(reader.result) });
+        S.refresh();
+      };
+      reader.readAsDataURL(f);
+    }
+  };
+  const onPick = (e) => { addFiles(e.target.files); e.target.value = ''; };
   const send = () => {
     const el = input.current;
     if (!el) return;
     const v = el.value.trim();
-    if (!v) { el.focus(); return; }
-    u.chat[t.id].push({ who: 'me', text: v.slice(0, 500) });
+    const attached = files.slice();
+    if (!v && !attached.length) { el.focus(); return; }
+    u.chat[chatKey].push({ who: 'me', text: v.slice(0, 500), ...(attached.length ? { images: attached } : {}) });
+    u.tdAskFiles[chatKey] = [];
     el.value = '';
     S.refresh();
     clearTimeout(send.t);
-    send.t = setTimeout(() => { u.chat[t.id].push({ who: 'ai', text: S.chatReplyFor(logLabel) }); S.refresh(); }, 650);
+    send.t = setTimeout(() => { u.chat[chatKey].push({ who: 'ai', text: S.chatReplyFor(logLabel) }); S.refresh(); }, 650);
   };
   // Sections: a task carries ready-made Figma notes (sections) when present; otherwise derive
   // them from the step states.
@@ -638,14 +948,103 @@ function SummaryCard({ s, t, activeStep }) {
   }
   return (
     <div className="px td-card td-middle summary">
-      <div className="td-card-head">
-        <div>
-          <div className="sum-title">Summary — {t.summaryTitle ?? t.code}</div>
-          <div className="sum-sub">{logLabel}</div>
+      {grillStep ? (
+        <>
+          <div className="grill-head">
+            <div className="grill-agent-row">
+              <div className="grill-agent">
+                <span className="grill-avatar" aria-hidden="true">C</span>
+                <div className="grill-agent-id"><b>Codexia</b><span>AI Agent</span></div>
+              </div>
+              <span className="grill-tag">Loading Policy · Refine</span>
+            </div>
+            <p className="grill-intro">Review all Loading Policy refine questions below. Fill in any order, then click Save Strategy to push your answers into the Refine panel. After that I'll ask before starting the next implementation work.</p>
+          </div>
+          <div className="grill-toolbar">
+            <div className="grill-toolbar-top">
+              <div className="grill-toolbar-title">
+                <div className="grill-h">Clarifications Needed</div>
+                <div className="grill-count"><b>{grillSaved}</b> of {GRILL_QUESTIONS.length} saved in Refine{grillAnswered > grillSaved ? <span className="grill-draft-note"> · {grillAnswered - grillSaved} drafted</span> : null}</div>
+              </div>
+              <Button variant="default" size="sm" className="grill-save-btn" data-k="grill-save" disabled={!grillDirty || !grillAnswered}
+                title={!grillAnswered ? 'Choose at least one answer first' : 'Push your answers into the Refine panel'}
+                onClick={saveGrill}>Save Strategy</Button>
+            </div>
+            <div className="grill-progress" aria-hidden="true">
+              <span className="grill-progress-draft" style={{ width: `${(grillAnswered / GRILL_QUESTIONS.length) * 100}%` }} />
+              <span className="grill-progress-saved" style={{ width: `${(grillSaved / GRILL_QUESTIONS.length) * 100}%` }} />
+            </div>
+            <div className="grill-jump" role="navigation" aria-label="Jump to a question">
+              {GRILL_QUESTIONS.map((q, idx) => {
+                const st = grillStatus(q);
+                return (
+                  <button key={q.id} type="button" data-k={`grill-jump-${idx + 1}`}
+                    className={`grill-jump-btn ${st}`} title={`Question ${idx + 1} — ${st}`}
+                    aria-label={`Go to question ${idx + 1}, ${st}`}
+                    onClick={() => jumpToQuestion(q.id)}>{idx + 1}</button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="td-card-head">
+          <div>
+            <div className="sum-title">{specTitle}</div>
+            <div className="sum-sub">{logLabel}</div>
+          </div>
         </div>
-      </div>
-      <div className="sum-body">
-        {secs.map((g) => (
+      )}
+      <div className={`sum-body${grillStep ? ' grill-body' : ''}`}>
+        {grillStep ? (
+          <div className="grill-list">
+            {GRILL_QUESTIONS.map((q, idx) => {
+              const ans = g.answers[q.id];
+              const n = idx + 1;
+              const status = grillStatus(q);
+              const statusLabel = status === 'saved' ? 'Saved' : status === 'answered' ? 'Answered' : 'Pending';
+              const noteOpen = openNotes.has(q.id);
+              const hasNote = !!(g.notes[q.id] ?? '').trim();
+              return (
+                <article className={`grill-q ${status}`} key={q.id} id={`grill-q-${q.id}`} data-k={`grill-q-${n}`}>
+                  <div className="grill-q-head">
+                    <div className="grill-q-title-wrap">
+                      <span className="grill-q-num" aria-hidden="true">{String(n).padStart(2, '0')}</span>
+                      <span className="grill-q-of">Question {n} of {GRILL_QUESTIONS.length}</span>
+                    </div>
+                    <span className={`grill-status ${status}`}>{statusLabel}</span>
+                  </div>
+                  <div className="grill-q-text">{q.text}</div>
+                  <div className="grill-opts" role="radiogroup" aria-label={`Question ${n}`}>
+                    {q.options.map((opt, i) => (
+                      <button key={opt} type="button" role="radio" aria-checked={String(ans === opt)}
+                        tabIndex={ans === opt ? 0 : -1} data-k={`grill-${n}-opt-${i}`}
+                        className={`grill-opt${ans === opt ? ' on' : ''}`}
+                        onClick={() => { g.answers[q.id] = opt; S.refresh(); }}>
+                        <span className="grill-radio" aria-hidden="true" />
+                        <span className="grill-opt-label">{opt}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="grill-note-toggle" aria-expanded={String(noteOpen)}
+                    data-k={`grill-note-toggle-${n}`}
+                    onClick={() => { if (noteOpen) openNotes.delete(q.id); else openNotes.add(q.id); S.refresh(); }}>
+                    <span className="grill-note-toggle-icon" aria-hidden="true">{noteOpen ? '−' : '+'}</span>
+                    <span>Plan / strategy (optional)</span>
+                    {hasNote && !noteOpen ? <span className="grill-note-badge">Note</span> : null}
+                  </button>
+                  {noteOpen ? (
+                    <textarea id={`grill-note-${q.id}`} className="grill-note" rows={2} maxLength={1000}
+                      aria-label={`Plan / strategy for question ${n}`}
+                      placeholder="Add a short note for this decision…"
+                      value={g.notes[q.id] ?? ''}
+                      onChange={(e) => { g.notes[q.id] = e.target.value; S.refresh(); }} />
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        ) : storyStep ? <StoryDetails story={story} /> : docSpec ? <SpecDetails spec={docSpec} /> : secs.map((g) => (
           <div className="sum-sec" key={g.h}>
             <div className="sum-h">{g.h}</div>
             <ul className="sum-list">
@@ -659,17 +1058,48 @@ function SummaryCard({ s, t, activeStep }) {
               <div className={`td-msg ${m.who}`} key={i}>
                 <span className="td-msg-who">{chatName(m.who)}</span>
                 <span className="td-msg-text"><Txt text={m.text} /></span>
+                {m.images?.length ? (
+                  <div className="td-msg-images">
+                    {m.images.map((img) => <img key={img.id} className="td-msg-img" src={img.dataUrl} alt={img.name} title={img.name} />)}
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>
         ) : null}
       </div>
-      <div className="td-ask">
+      <div className={`td-ask${dragOver ? ' dragging' : ''}`}
+        onDragOver={(e) => { if ([...(e.dataTransfer?.types ?? [])].includes('Files')) { e.preventDefault(); setDragOver(true); } }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles([...(e.dataTransfer?.files ?? [])]); }}>
+        {files.length ? (
+          <div className="td-ask-files">
+            {files.map((f) => (
+              <div className="td-ask-file" key={f.id}>
+                <img src={f.dataUrl} alt={f.name} title={f.name} />
+                <button type="button" className="td-ask-file-x" aria-label={`Remove ${f.name}`} title="Remove image"
+                  onClick={() => { const i = files.findIndex((x) => x.id === f.id); if (i >= 0) files.splice(i, 1); S.refresh(); }}>×</button>
+              </div>
+            ))}
+          </div>
+        ) : null}
         <input ref={input} className="td-ask-text" type="text" placeholder="Ask for follow-up changes" aria-label="Ask for follow-up changes"
+          onPaste={(e) => {
+            const imgs = [...(e.clipboardData?.items ?? [])].filter((it) => it.type.startsWith('image/'));
+            if (!imgs.length) return;
+            e.preventDefault();
+            addFiles(imgs.map((it) => it.getAsFile()).filter(Boolean));
+          }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } else if (e.key === 'Escape') e.stopPropagation(); }} />
         <div className="td-ask-actions">
-          <span className="td-ask-plus" data-k="td-attach" title="Insert this step's context"
-            onClick={() => { input.current.value = `About "${logLabel}": `; input.current?.focus(); }}>+</span>
+          <div className="td-ask-tools">
+            <span className="td-ask-plus" data-k="td-attach" title="Insert this step's context"
+              onClick={() => { input.current.value = `About "${logLabel}": `; input.current?.focus(); }}>+</span>
+            <button type="button" className="td-ask-attach td-ask-icon" data-k="td-attach-image"
+              title="Attach images or screenshots — paste with Ctrl+V or drop here" aria-label="Attach images or screenshots"
+              onClick={() => fileRef.current?.click()}><ImagePlus size={16} /></button>
+            <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPick} />
+          </div>
           <div className="td-ask-cluster">
             <SelectField aria="Model for this ask" k="td-model" value="" first={s.model?.name ?? 'Model'} onChange={() => {}} optgroups={[]} />
             <span className="td-ask-icon" data-k="td-mic" title="Talk instead — toggles voice control (⌃⌥)" onClick={() => S.act('voice')}><Ico m={HUB_SVG.mic} /></span>
@@ -682,27 +1112,70 @@ function SummaryCard({ s, t, activeStep }) {
   );
 }
 
-// The right card's Review tab: rate the step and log the time, then submit.
+// The right card's Review tab: one independent feedback form per review step, labelled with the step.
 function RateForm({ activeStep, t }) {
   const u = S.store.ui;
-  const key = `rf:${t.id}`;
-  const f = (u.rateForm[key] ??= { stars: 0, hover: 0, comment: '', timelog: '', min: 0 });
+  const commentFileRef = useRef(null);
+  const [commentDragOver, setCommentDragOver] = useState(false);
+  const needsReview = Boolean(activeStep.single || activeStep.api || activeStep.fe) || /rating required/i.test(activeStep.sub ?? '');
+  const formLabel = `Step ${activeStep.num} · ${activeStep.label}`;
+  if (!needsReview) {
+    return (
+      <div className="rform rform-empty">
+        <div className="rform-target" data-k="rf-target" role="note" aria-label={`Feedback form for ${formLabel}`}>
+          <span className="rform-target-k">Feedback form</span>
+          <span className="rform-target-v">{formLabel}</span>
+        </div>
+        <div className="rform-h">No review needed</div>
+        <p className="rform-lead">This step doesn’t need a rating or timelog. Pick a step marked “Rating required” to leave feedback.</p>
+      </div>
+    );
+  }
+  const key = `rf:${t.id}:${activeStep.num}`;
+  const f = (u.rateForm[key] ??= { stars: 0, hover: 0, comment: '', timelog: '', min: 0, images: [] });
+  const commentFiles = (f.images ??= []);
   const ready = f.stars > 0 && f.comment.trim().length > 0 && f.min > 0;
+  const addCommentFiles = (list) => {
+    const incoming = [...(list ?? [])].filter((file) => file && String(file.type || '').startsWith('image/'));
+    if (!incoming.length) return;
+    const room = Math.max(0, 4 - commentFiles.length);
+    if (incoming.length > room) S.note('Up to 4 images per comment.', true);
+    for (const file of incoming.slice(0, room)) {
+      if (file.size > 5 * 1024 * 1024) { S.note(`${file.name || 'Image'} is over 5 MB.`, true); continue; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        commentFiles.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: file.name || 'screenshot.png', dataUrl: String(reader.result) });
+        S.refresh();
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+  const rateLead = activeStep.num === 2 ? 'Rate this user story, add a comment and generate a timelog for the time spent.'
+    : activeStep.num === 3 ? 'Rate this technical doc, add a comment and generate a timelog for the time spent.'
+    : activeStep.num === 4 ? 'Rate this API doc, add a comment and generate a timelog for the time spent.'
+    : `Rate ${activeStep.label}, add a comment and generate a timelog for the time spent.`;
   const ai = () => {
     f.timelog = `${f.stars}/5 for "${activeStep.logLabel}" — ${f.comment.trim()}${f.min ? ` Spent about ${f.min}m focused.` : ''} No open threads left.`;
     S.refresh();
   };
   const submit = () => {
-    (u.chat[t.id] ??= []).push({ who: 'me', text: `Rating ★${f.stars} · ${f.min}m · ${f.comment.trim().slice(0, 160)}` });
-    u.chat[t.id].push({ who: 'ai', text: `Rating saved for **${activeStep.logLabel}**: ★${f.stars}, ${f.min}m logged. The timelog went to your timesheet.` });
-    u.rateForm[key] = { stars: 0, hover: 0, comment: '', timelog: '', min: 0 };
-    S.note('Rating and timelog submitted.');
+    const chatKey = `${t.id}:${activeStep.num}`;
+    const attached = (f.images ?? []).slice();
+    (u.chat[chatKey] ??= []).push({ who: 'me', text: `Rating ★${f.stars} · ${f.min}m · ${f.comment.trim().slice(0, 160)}`, ...(attached.length ? { images: attached } : {}) });
+    u.chat[chatKey].push({ who: 'ai', text: `Rating saved for **${activeStep.logLabel}**: ★${f.stars}, ${f.min}m logged. The timelog went to your timesheet.` });
+    (u.feedback ??= {})[key] = { stars: f.stars, comment: f.comment.trim(), timelog: f.timelog.trim(), min: f.min, at: Date.now() };
+    u.rateForm[key] = { stars: 0, hover: 0, comment: '', timelog: '', min: 0, images: [] };
+    S.note(`${activeStep.logLabel} rating and timelog submitted.`);
     S.refresh();
   };
   return (
-    <div className="rform">
+    <div className="rform" data-step={activeStep.num}>
+      <div className="rform-target" data-k="rf-target" role="note" aria-label={`Feedback form for ${formLabel}`}>
+        <span className="rform-target-k">Feedback form</span>
+        <span className="rform-target-v">{formLabel}</span>
+      </div>
       <div className="rform-h">Rate and log your time</div>
-      <p className="rform-lead">Rate this user story, add a comment and generate a timelog for the time spent.</p>
+      <p className="rform-lead">{rateLead}</p>
       <div className="rform-fld">
         <div className="rform-lbl">Rating <span className="req">*</span></div>
         <div className="stars" role="radiogroup" aria-label={`Rating for ${activeStep.logLabel}`}>
@@ -716,9 +1189,35 @@ function RateForm({ activeStep, t }) {
           <span className="stars-hint" aria-hidden="true">{f.stars ? `★ ${f.stars}/5` : 'Select a rating'}</span>
         </div>
       </div>
-      <div className="rform-fld">
-        <div className="rform-lbl">Comment <span className="req">*</span></div>
+      <div className={`rform-fld${commentDragOver ? ' dragging' : ''}`}
+        onDragOver={(e) => { if ([...(e.dataTransfer?.types ?? [])].includes('Files')) { e.preventDefault(); setCommentDragOver(true); } }}
+        onDragLeave={() => setCommentDragOver(false)}
+        onDrop={(e) => { e.preventDefault(); setCommentDragOver(false); addCommentFiles([...(e.dataTransfer?.files ?? [])]); }}>
+        <div className="rform-lbl rform-lbl-row">
+          <span>Comment <span className="req">*</span></span>
+          <button type="button" className="rform-attach" data-k="rf-attach"
+            title="Attach images or screenshots — paste with Ctrl+V or drop here" aria-label="Attach images or screenshots to your comment"
+            onClick={() => commentFileRef.current?.click()}><ImagePlus size={14} /><span>Add image</span></button>
+          <input ref={commentFileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { addCommentFiles(e.target.files); e.target.value = ''; }} />
+        </div>
+        {commentFiles.length ? (
+          <div className="rform-images">
+            {commentFiles.map((img) => (
+              <div className="rform-image" key={img.id}>
+                <img src={img.dataUrl} alt={img.name} title={img.name} />
+                <button type="button" className="rform-image-x" aria-label={`Remove ${img.name}`} title="Remove image"
+                  onClick={() => { const i = commentFiles.findIndex((x) => x.id === img.id); if (i >= 0) commentFiles.splice(i, 1); S.refresh(); }}>×</button>
+              </div>
+            ))}
+          </div>
+        ) : null}
         <textarea className="rform-area" rows={3} maxLength={2500} value={f.comment}
+          onPaste={(e) => {
+            const imgs = [...(e.clipboardData?.items ?? [])].filter((it) => it.type.startsWith('image/'));
+            if (!imgs.length) return;
+            e.preventDefault();
+            addCommentFiles(imgs.map((it) => it.getAsFile()).filter(Boolean));
+          }}
           placeholder="Share what worked well or what could be improved…"
           onChange={(e) => { f.comment = e.target.value; S.refresh(); }} />
         <div className="rform-hint"><span>Your comment is used to generate the timelog.</span><span className="mono">{f.comment.length}/2500</span></div>
@@ -744,13 +1243,21 @@ function RateForm({ activeStep, t }) {
         </div>
       </div>
       <div className="rform-foot">
-        <Button variant="ghost" size="sm" onClick={() => { u.rateForm[key] = { stars: 0, hover: 0, comment: '', timelog: '', min: 0 }; S.refresh(); }}>Cancel</Button>
+        <Button variant="ghost" size="sm" onClick={() => { u.rateForm[key] = { stars: 0, hover: 0, comment: '', timelog: '', min: 0, images: [] }; S.refresh(); }}>Cancel</Button>
         <Button variant="default" size="sm" disabled={!ready} data-k="rf-submit" title={ready ? 'Submit the rating and timelog' : 'Pick a rating, write a comment and choose the time'}
           onClick={submit}>✓ Submit</Button>
       </div>
     </div>
   );
 }
+
+// The task detail's side rails can be dragged wider or narrower (double-click resets a rail;
+// the arrow keys nudge a focused divider). 0 means the stylesheet's default for the current mode.
+const TD_SIDE = { left: { min: 180, max: 480, def: 272 }, right: { min: 260, max: 820, def: 364 } };
+const tdSideMax = (side, wrapW, otherW) => {
+  const l = TD_SIDE[side];
+  return Math.max(l.min, Math.min(l.max, wrapW - otherW - 380)); // leave room for the centre column
+};
 
 // The right card: Review (rate + log) | Orchestration (timer + per-step timelogs) | Preview (ratings matrix).
 function TaskDetail({ s, t }) {
@@ -767,8 +1274,78 @@ function TaskDetail({ s, t }) {
   }
   const shortStep = (lbl) => lbl.replace(/^\d+\.\s*/, '');
   const tab = ['review', 'orchestration', 'preview'].includes(u.tdTab) ? u.tdTab : 'review';
+  const wrapRef = useRef(null);
+  const sides = (u.tdSides ??= { left: 0, right: 0 });
+  const sideWidth = (side) => {
+    const wrap = wrapRef.current;
+    const el = wrap?.querySelector(side === 'left' ? '.td-left' : '.td-right');
+    return sides[side] || Math.round(el?.getBoundingClientRect().width ?? TD_SIDE[side].def);
+  };
+  const applySide = (side, w) => {
+    const n = Math.round(w);
+    sides[side] = n;
+    wrapRef.current?.style.setProperty(side === 'left' ? '--td-left-w' : '--td-right-w', `${n}px`);
+  };
+  const sideDrag = (side, e) => {
+    if (e.button !== 0) return;
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const wrapW = wrap.getBoundingClientRect().width;
+    const leftW = wrap.querySelector('.td-left')?.getBoundingClientRect().width ?? TD_SIDE.left.def;
+    const rightW = wrap.querySelector('.td-right')?.getBoundingClientRect().width ?? TD_SIDE.right.def;
+    const startW = side === 'left' ? leftW : rightW;
+    const max = tdSideMax(side, wrapW, side === 'left' ? rightW : leftW);
+    const handle = e.currentTarget;
+    const pid = e.pointerId;
+    let last = startW;
+    try { handle.setPointerCapture(pid); } catch {}
+    handle.classList.add('dragging');
+    document.body.classList.add('td-resizing');
+    const move = (ev) => {
+      const raw = startW + (side === 'left' ? ev.clientX - startX : startX - ev.clientX);
+      last = Math.min(max, Math.max(TD_SIDE[side].min, raw));
+      applySide(side, last);
+    };
+    const end = () => {
+      handle.classList.remove('dragging');
+      document.body.classList.remove('td-resizing');
+      try { handle.releasePointerCapture(pid); } catch {}
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      applySide(side, last);
+      S.refresh();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
+  const sideKey = (side, e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const wrapW = wrap.getBoundingClientRect().width;
+    const otherEl = wrap.querySelector(side === 'left' ? '.td-right' : '.td-left');
+    const otherW = otherEl?.getBoundingClientRect().width ?? (side === 'left' ? TD_SIDE.right.def : TD_SIDE.left.def);
+    const max = tdSideMax(side, wrapW, otherW);
+    const grow = side === 'left' ? e.key === 'ArrowRight' : e.key === 'ArrowLeft';
+    const next = Math.min(max, Math.max(TD_SIDE[side].min, sideWidth(side) + (grow ? 1 : -1) * (e.shiftKey ? 64 : 16)));
+    applySide(side, next);
+    S.refresh();
+  };
+  const sideReset = (side) => {
+    sides[side] = 0;
+    wrapRef.current?.style.removeProperty(side === 'left' ? '--td-left-w' : '--td-right-w');
+    S.refresh();
+  };
+  const wrapStyle = {};
+  if (sides.left) wrapStyle['--td-left-w'] = `${sides.left}px`;
+  if (sides.right) wrapStyle['--td-right-w'] = `${sides.right}px`;
   return (
-    <div className="td-wrap td-split">
+    <div className="td-wrap td-split" ref={wrapRef} style={wrapStyle}>
       <div className="td-main">
       <TdHead t={t} />
       <div className="td-grid">
@@ -785,6 +1362,17 @@ function TaskDetail({ s, t }) {
                 {g.items.map((x) => {
                   const selected = activeStep.num === x.num;
                   const locked = x.state === 'locked';
+                  const fkey = `rf:${t.id}:${x.num}`;
+                  const saved = u.feedback?.[fkey];
+                  const draft = u.rateForm?.[fkey];
+                  const hasDraft = !saved && draft && (draft.stars > 0 || draft.comment?.trim() || draft.timelog?.trim() || draft.min > 0 || draft.images?.length);
+                  const needsReview = Boolean(x.single || x.api || x.fe) || /rating required/i.test(x.sub ?? '');
+                  const fb = saved ? 'has' : hasDraft ? 'draft' : needsReview ? 'none' : 'na';
+                  const fbTitle = fb === 'has'
+                    ? `${x.label}: feedback submitted${saved.stars ? ` — ★${saved.stars}/5` : ''}${saved.min ? ` · ${saved.min}m` : ''}`
+                    : fb === 'draft' ? `${x.label}: draft feedback not submitted`
+                    : fb === 'none' ? `${x.label}: no feedback yet`
+                    : `${x.label}: no review needed for this step`;
                   return (
                     <button key={x.num} type="button" disabled={locked} data-k={`step-${x.num}`}
                       className={`td-step${selected ? ' on' : ''}${locked ? ' locked' : ''}`}
@@ -793,7 +1381,14 @@ function TaskDetail({ s, t }) {
                         : locked ? <Ico m={TASK_SVG.lock} cls="td-sico locked" />
                         : <span className={`td-snum${selected ? ' on' : ''}`}>{String(x.num)}</span>}
                       <span className="td-step-txt">
-                        <span className="td-step-name">{x.label}</span>
+                        <span className="td-step-name-row">
+                          <span className="td-step-name">{x.label}</span>
+                          {!locked ? (
+                            <span className={`td-feedback ${fb}`} data-k={`fb-${x.num}`} title={fbTitle} role="img" aria-label={fbTitle}>
+                              <Ico m={fb === 'has' ? HUB_SVG.messageFill : HUB_SVG.message} cls="td-feedback-ico" />
+                            </span>
+                          ) : null}
+                        </span>
                         <small>{x.sub}</small>
                       </span>
                     </button>
@@ -803,9 +1398,15 @@ function TaskDetail({ s, t }) {
             ))}
           </div>
         </aside>
+        <div className="td-resizer td-resizer-left" role="separator" aria-orientation="vertical" aria-label="Resize review progress sidebar"
+          aria-valuemin={TD_SIDE.left.min} aria-valuemax={TD_SIDE.left.max} aria-valuenow={sides.left || TD_SIDE.left.def} tabIndex={0}
+          onPointerDown={(e) => sideDrag('left', e)} onKeyDown={(e) => sideKey('left', e)} onDoubleClick={() => sideReset('left')} />
         <SummaryCard s={s} t={t} activeStep={activeStep} />
       </div>
       </div>
+      <div className="td-resizer td-resizer-right" role="separator" aria-orientation="vertical" aria-label="Resize right sidebar"
+        aria-valuemin={TD_SIDE.right.min} aria-valuemax={TD_SIDE.right.max} aria-valuenow={sides.right || TD_SIDE.right.def} tabIndex={0}
+        onPointerDown={(e) => sideDrag('right', e)} onKeyDown={(e) => sideKey('right', e)} onDoubleClick={() => sideReset('right')} />
       <aside className="td-right">
         <div className="px td-card tabs-card">
             <div className="td-card-tabs" role="tablist" aria-label="Task panels">
@@ -816,7 +1417,7 @@ function TaskDetail({ s, t }) {
                   onClick={() => { u.tdTab = id; S.refresh(); }}>{label}</button>
               ))}
             </div>
-            {tab === 'review' ? <RateForm activeStep={activeStep} t={t} /> : null}
+            {tab === 'review' ? <RateForm key={activeStep.num} activeStep={activeStep} t={t} /> : null}
             {tab === 'orchestration' ? <OrchestrationTree /> : null}
             {tab === 'preview' ? (
               <div className="previewr">
@@ -880,19 +1481,7 @@ export function UserStoryView({ s, t }) {
       </div>
       <div className="td-grid story-grid">
         <div className="px td-card story-main">
-          <div className="td-card-head"><span className="td-card-title">As a — I want — So that</span></div>
-          <p className="story-intro"><Txt text={story.intro} /></p>
-          <div className="td-card-head with-gap"><span className="td-card-title">Acceptance Criteria</span></div>
-          <div className="story-criteria">
-            {story.criteria.map((g) => (
-              <div className="story-crit" key={g.h}>
-                <div className="sum-h">{g.h}</div>
-                <ul className="sum-list">
-                  {g.items.map((it, i) => <li key={i}>{it}</li>)}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <StoryDetails story={story} />
         </div>
       </div>
     </div>
@@ -900,7 +1489,6 @@ export function UserStoryView({ s, t }) {
 }
 
 import { MeetingView, LearningView, DocsView } from '@/pages/hubviews.jsx';
-import { MicPicker, SpeakPicker } from '@/pages/hubviews.jsx';
 
 
 export function Home({ s }) {

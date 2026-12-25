@@ -49,6 +49,20 @@ const PANEL_SHUT_MS: u64 = 150;
 static PANEL_FROM_BOTTOM: AtomicBool = AtomicBool::new(false);
 /// The panel is expanded to fill the screen: it behaves like a normal window (taskbar entry, no blur-hide).
 static PANEL_FULL: AtomicBool = AtomicBool::new(false);
+/// The user dragged the panel by its header: it stays where they put it instead of reopening under the tray icon.
+static PANEL_DRAGGED: AtomicBool = AtomicBool::new(false);
+/// The OS drag loop is active: Windows briefly toggles focus while it starts (tauri#10767), which mustn't
+/// trigger the compact panel's blur-to-hide.
+static PANEL_DRAGGING: AtomicBool = AtomicBool::new(false);
+static PANEL_DRAG_GEN: AtomicUsize = AtomicUsize::new(0);
+static PANEL_DRAG_MOVED: Mutex<Option<Instant>> = Mutex::new(None);
+/// Focus was lost during the drag and hasn't come back yet.
+static PANEL_BLUR_WHILE_DRAG: AtomicBool = AtomicBool::new(false);
+/// When the panel window was first built: while its WebView2 starts, Windows can fire a spurious focus
+/// loss right after the first show, which mustn't hide the tray popup before the user ever sees it.
+static PANEL_CREATED_AT: Mutex<Option<Instant>> = Mutex::new(None);
+/// Where it was before expanding to full size, so collapsing puts it back there.
+static PANEL_SAVED_POS: Mutex<Option<tauri::PhysicalPosition<i32>>> = Mutex::new(None);
 
 fn panel_open_js() -> String {
     format!("window.__panelOpen&&__panelOpen({})", PANEL_FROM_BOTTOM.load(Ordering::SeqCst))
@@ -579,9 +593,39 @@ fn guide_aside(app: AppHandle, on: bool) {
     }
 }
 
-/// The guide hides its title bar, so its top strip calls this to move the window.
+/// The guide hides its title bar, so its top strip calls this to move the window. The panel's header does too;
+/// once moved there it stays put, so reopening it doesn't snap it back under the tray icon.
 #[tauri::command]
 fn drag_window(window: WebviewWindow) {
+    if window.label() == PANEL_LABEL {
+        PANEL_DRAGGED.store(true, Ordering::SeqCst);
+        PANEL_DRAGGING.store(true, Ordering::SeqCst);
+        PANEL_BLUR_WHILE_DRAG.store(false, Ordering::SeqCst);
+        *PANEL_DRAG_MOVED.lock().unwrap() = Some(Instant::now());
+        let gen = PANEL_DRAG_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+        let app = window.app_handle().clone();
+        thread::spawn(move || loop {
+            thread::sleep(Duration::from_millis(80));
+            if PANEL_DRAG_GEN.load(Ordering::SeqCst) != gen {
+                return;
+            }
+            let idle = PANEL_DRAG_MOVED.lock().unwrap().map_or(true, |t| t.elapsed() >= Duration::from_millis(250));
+            if !idle {
+                continue;
+            }
+            PANEL_DRAGGING.store(false, Ordering::SeqCst);
+            // If the OS kept the focus loss after the drag, take it back so a later click elsewhere
+            // still sends the blur that hides the compact panel.
+            if PANEL_BLUR_WHILE_DRAG.swap(false, Ordering::SeqCst) {
+                if let Some(w) = app.get_webview_window(PANEL_LABEL) {
+                    if w.is_visible().unwrap_or(false) && !w.is_focused().unwrap_or(true) {
+                        let _ = w.set_focus();
+                    }
+                }
+            }
+            return;
+        });
+    }
     let _ = window.start_dragging();
 }
 
@@ -617,6 +661,12 @@ fn panel_resize(app: AppHandle, width: f64, height: f64, full: Option<bool>) {
             let s = m.scale_factor();
             let wa = m.work_area();
             let (ax, ay, aw, ah) = (wa.position.x as f64, wa.position.y as f64, wa.size.width as f64, wa.size.height as f64);
+            // Remember where the user left it, so collapsing returns it there.
+            if PANEL_DRAGGED.load(Ordering::SeqCst) && !PANEL_FULL.load(Ordering::SeqCst) {
+                if let Ok(pos) = w.outer_position() {
+                    *PANEL_SAVED_POS.lock().unwrap() = Some(pos);
+                }
+            }
             // Fill the usable screen edge to edge (like a maximised window) and join the taskbar as a normal app.
             PANEL_FULL.store(true, Ordering::SeqCst);
             let _ = w.set_skip_taskbar(false);
@@ -632,10 +682,16 @@ fn panel_resize(app: AppHandle, width: f64, height: f64, full: Option<bool>) {
     let _ = w.set_skip_taskbar(true);
     let _ = w.set_minimizable(false);
     let _ = w.set_always_on_top(true);
-    let rect = app.tray_by_id("orvix").and_then(|t| t.rect().ok().flatten());
     let cw = if width.is_finite() { width.clamp(420.0, 1400.0) } else { PANEL_W };
     let ch = if height.is_finite() { height.clamp(420.0, 960.0) } else { PANEL_H };
-    PANEL_FROM_BOTTOM.store(place_panel_sized(&app, &w, rect, cw, ch), Ordering::SeqCst);
+    if PANEL_DRAGGED.load(Ordering::SeqCst) {
+        // Keep the user's spot (coming back from full size puts it where it was before expanding).
+        let saved = PANEL_SAVED_POS.lock().unwrap().take();
+        place_panel_moved(&app, &w, cw, ch, saved);
+    } else {
+        let rect = app.tray_by_id("orvix").and_then(|t| t.rect().ok().flatten());
+        PANEL_FROM_BOTTOM.store(place_panel_sized(&app, &w, rect, cw, ch), Ordering::SeqCst);
+    }
 }
 
 /// The panel's "Choose folder…" (the second brain): the system's folder dialog, opened from Rust so the webview needs no
@@ -831,15 +887,45 @@ fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
                     over_fullscreen(&w);
                     let app2 = app.clone();
                     w.on_window_event(move |e| {
-                        if let tauri::WindowEvent::Focused(false) = e {
-                            // Expanded, the panel is a normal full-screen window: switching to another app
-                            // leaves it open in the taskbar instead of hiding it like the compact tray popup.
-                            if !PANEL_FULL.load(Ordering::SeqCst) {
-                                *PANEL_BLURRED.lock().unwrap() = Some(Instant::now());
-                                hide_panel(&app2, "blur");
+                        match e {
+                            tauri::WindowEvent::Moved(_) => {
+                                if PANEL_DRAGGING.load(Ordering::SeqCst) {
+                                    *PANEL_DRAG_MOVED.lock().unwrap() = Some(Instant::now());
+                                }
                             }
+                            tauri::WindowEvent::Focused(false) => {
+                                if PANEL_DRAGGING.load(Ordering::SeqCst) {
+                                    // The Windows drag loop toggles focus for a moment (tauri#10767).
+                                    PANEL_BLUR_WHILE_DRAG.store(true, Ordering::SeqCst);
+                                } else if !PANEL_FULL.load(Ordering::SeqCst) {
+                                    let fresh = PANEL_CREATED_AT.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_millis(600));
+                                    if fresh {
+                                        // The first show's WebView2 startup steals focus back for a moment:
+                                        // take it again instead of hiding the popup (which forced a second click).
+                                        let app3 = app2.clone();
+                                        thread::spawn(move || {
+                                            thread::sleep(Duration::from_millis(140));
+                                            if let Some(w) = app3.get_webview_window(PANEL_LABEL) {
+                                                if w.is_visible().unwrap_or(false) && !w.is_focused().unwrap_or(true) {
+                                                    let _ = w.set_focus();
+                                                }
+                                            }
+                                        });
+                                    } else {
+                                        // Expanded, the panel is a normal full-screen window: switching to another app
+                                        // leaves it open in the taskbar instead of hiding it like the compact tray popup.
+                                        *PANEL_BLURRED.lock().unwrap() = Some(Instant::now());
+                                        hide_panel(&app2, "blur");
+                                    }
+                                }
+                            }
+                            tauri::WindowEvent::Focused(true) => {
+                                PANEL_BLUR_WHILE_DRAG.store(false, Ordering::SeqCst);
+                            }
+                            _ => {}
                         }
                     });
+                    *PANEL_CREATED_AT.lock().unwrap() = Some(Instant::now());
                     w
                 }
                 Err(e) => {
@@ -849,8 +935,10 @@ fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
             }
         }
     };
-    let rect = rect.or_else(|| app.tray_by_id("orvix").and_then(|t| t.rect().ok().flatten()));
-    PANEL_FROM_BOTTOM.store(place_panel(app, &w, rect), Ordering::SeqCst);
+    if !PANEL_DRAGGED.load(Ordering::SeqCst) {
+        let rect = rect.or_else(|| app.tray_by_id("orvix").and_then(|t| t.rect().ok().flatten()));
+        PANEL_FROM_BOTTOM.store(place_panel(app, &w, rect), Ordering::SeqCst);
+    }
     PANEL_GEN.fetch_add(1, Ordering::SeqCst);
     PANEL_CLOSING.store(false, Ordering::SeqCst);
     let _ = w.eval(panel_open_js());
@@ -897,6 +985,33 @@ fn place_panel_sized(app: &AppHandle, w: &WebviewWindow, rect: Option<tauri::Rec
     let y = y.clamp(ay + margin.min(gap), (ay + ah - h - margin).max(ay));
     set_panel_position(w, x, y, s);
     above
+}
+
+/// Sizes the panel and leaves it where the user dragged it (or at `saved`, coming back from full size),
+/// clamped inside the usable area of the screen it's on.
+fn place_panel_moved(app: &AppHandle, w: &WebviewWindow, target_w: f64, target_h: f64, saved: Option<tauri::PhysicalPosition<i32>>) {
+    let Some(m) = w.current_monitor().ok().flatten().or_else(|| app.primary_monitor().ok().flatten()) else { return };
+    let s = m.scale_factor();
+    let wa = m.work_area();
+    let (ax, ay, aw, ah) = (wa.position.x as f64, wa.position.y as f64, wa.size.width as f64, wa.size.height as f64);
+    let margin = 8.0 * s;
+    let pw = (target_w * s).min(aw - 2.0 * margin);
+    let h = (target_h * s).min(ah - 2.0 * margin);
+    let pos = saved.or_else(|| w.outer_position().ok());
+    set_panel_size(w, pw, h, s);
+    if let Some(p) = pos {
+        let (x, y) = clamp_panel_position((p.x as f64, p.y as f64), (ax, ay, aw, ah), (pw, h), margin);
+        set_panel_position(w, x, y, s);
+    }
+}
+
+/// Keeps a window of `size` inside the work area `wa` (x, y, width, height), `margin` from its edges.
+fn clamp_panel_position(pos: (f64, f64), wa: (f64, f64, f64, f64), size: (f64, f64), margin: f64) -> (f64, f64) {
+    let (ax, ay, aw, ah) = wa;
+    let (pw, h) = size;
+    let x = pos.0.clamp(ax + margin, (ax + aw - pw - margin).max(ax + margin));
+    let y = pos.1.clamp(ay + margin, (ay + ah - h - margin).max(ay + margin));
+    (x, y)
 }
 
 // macOS converts physical sizes with the scale of the screen the window is on now, not the one it's going to,
@@ -2151,6 +2266,17 @@ mod tests {
         std::fs::create_dir_all(&fresh).unwrap();
         assert_eq!(log_path(&fresh, "sidekick-voice.log"), Some(fresh.join("Orvix").join("Data").join("logs").join("sidekick-voice.log")), "a fresh install");
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_moved_panel_stays_on_screen() {
+        let wa = (0.0, 0.0, 1920.0, 1040.0);
+        let size = (560.0, 560.0);
+        assert_eq!(clamp_panel_position((300.0, 200.0), wa, size, 8.0), (300.0, 200.0), "inside the screen");
+        assert_eq!(clamp_panel_position((-100.0, -50.0), wa, size, 8.0), (8.0, 8.0), "top-left corner");
+        assert_eq!(clamp_panel_position((5000.0, 5000.0), wa, size, 8.0), (1352.0, 472.0), "bottom-right corner");
+        assert_eq!(clamp_panel_position((-2000.0, 10.0), (-1920.0, 0.0, 1920.0, 1040.0), size, 8.0), (-1912.0, 10.0), "a screen left of the primary");
+        assert_eq!(clamp_panel_position((300.0, 200.0), wa, (2000.0, 1200.0), 8.0), (8.0, 8.0), "larger than the screen");
     }
 
     #[test]

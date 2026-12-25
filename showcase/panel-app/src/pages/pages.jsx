@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@/ui/button.jsx';
 import { Group, TabRow, TabPanel, PagedList, Picks, Row, ToggleRow, Armed, LinkBtn, KeyField, SelectField, Foot } from '@/components.jsx';
 import { ConnectionsTab, RoutinesTab } from '@/pages/parts.jsx';
+import { MicPicker, SpeakPicker } from '@/pages/hubviews.jsx';
 import * as S from '@/lib/store.js';
 
 const pageTab = (page, tabs, first = tabs[0]?.[0]) => (tabs.filter(Boolean).some(([id]) => id === S.store.ui.tabs[page]) ? S.store.ui.tabs[page] : first);

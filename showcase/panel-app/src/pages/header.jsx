@@ -63,9 +63,17 @@ export function Header({ s, tab }) {
   const { label, aria, off } = updateLabel(s.update, s.version);
   // On the compact tray the titlebar cluster takes the right side: the update button shrinks to an icon.
   const compact = !!S.TAURI() && !u.full;
+  // The header doubles as the titlebar (the window has no native frame): drag the window from
+  // anywhere that isn't a button or field. Full size fills the screen, so it stays put.
+  const onHeadMouseDown = (e) => {
+    if (!S.TAURI() || u.full || e.button !== 0 || e.detail > 1) return;
+    if (e.target.closest?.('button, a, input, textarea, select, [role="button"], [contenteditable="true"], [data-no-drag]')) return;
+    e.preventDefault();
+    S.dragPanel();
+  };
 
   return (
-    <header className="head">
+    <header className="head" onMouseDown={onHeadMouseDown}>
       <div className="head-text">
         <div className="who">
           <span className="brand-badge">
@@ -80,18 +88,14 @@ export function Header({ s, tab }) {
             aria-label={aria} data-k="head-update"
             onClick={() => S.act(s.update.available ? 'install_update' : 'update')}>{compact ? <Ico m={WINSVG.refresh} /> : label}</Button>
           <div className="head-right">
-            {!isHub && !isSub ? (
-              <Button variant="ghost" size="mini" className="head-nav" data-k="head-hub" aria-label="Back to Radial Hub"
-                onClick={() => { u.hubView = null; u.taskDetail = null; if (tab !== 'home') S.show('home'); else S.refresh(); }}>← Hub</Button>
-            ) : null}
-            {isSettings ? (
-              <Button variant="ghost" size="mini" className={`head-nav${st.state === 'off' ? ' flag' : ''}`} data-k="head-settings" aria-label="Open Settings"
-                onClick={() => { u.hubView = null; u.taskDetail = null; S.show(u.lastSettings || 'model'); }}>Settings</Button>
-            ) : null}
+            <Button variant="ghost" size="iconSm" className={`winbtn head-gear${isSettings ? ' on' : ''}${st.state === 'off' ? ' flag' : ''}`} data-k="head-settings"
+              aria-label={st.state === 'off' ? 'Open Settings — sign in needed' : 'Open Settings'} aria-current={isSettings ? 'page' : null}
+              title={st.state === 'off' ? 'Settings — sign in needed' : 'Settings'}
+              onClick={() => { u.hubView = null; u.taskDetail = null; S.show(u.lastSettings || 'model'); }}><Ico m={WINSVG.gear} /></Button>
             {/* The desktop titlebar cluster: sidebar toggle, minimize, restore/maximize, close.
                 Minimize needs the real window, so the whole group is desktop-only (the preview
-                keeps the ← Hub / Settings / Full text buttons instead). Desktop replaces the
-                ⤢ Full text button with the restore glyph. */}
+                keeps the Full text button instead). Desktop replaces the ⤢ Full text button
+                with the restore glyph. */}
             {S.TAURI() ? (
               <div className="winbtns" role="group" aria-label="Window controls">
                 {!isHub && !isSub ? (

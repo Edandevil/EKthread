@@ -28,7 +28,6 @@
   border-radius: 16px; border: 1px solid var(--line);
   background: var(--panel); color: var(--ink);
   font: 400 12.5px/1.45 var(--sans);
-  box-shadow: var(--shadow-frame), inset 0 1px 0 hsl(var(--edge-hi) / 0.85);
   backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%); overflow: hidden; }
 .ah-in, .ahs-in { color: var(--ink); }
 .ah { transform-origin: top right; opacity: 0; transition: opacity .26s ease-out; }
@@ -36,7 +35,7 @@
 @keyframes ah-unfold { from { transform: scale(.94); } }
 .ah.gone { display: none; }
 .ah-head { display: flex; align-items: center; gap: 9px; padding: 10px 12px 9px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
-.ah-dot { width: 7px; height: 7px; border-radius: 999px; flex: none; background: hsl(var(--live)); box-shadow: 0 0 8px hsl(var(--live) / 0.55); }
+.ah-dot { width: 7px; height: 7px; border-radius: 999px; flex: none; background: hsl(var(--live)); }
 .ah-count { flex: 1; min-height: 1.3em; font-size: 11px; font-weight: 600; line-height: 1.3; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
 .ah-rows { list-style: none; margin: 0; padding: 0; }
 .ah-row { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .18s var(--ease), opacity .18s var(--ease); }
@@ -80,11 +79,11 @@
   background: hsl(var(--secondary)); color: var(--ink); border: 1px solid var(--line); transition: background-color .14s var(--ease), color .14s var(--ease), border-color .14s var(--ease); }
 .ah-chip:hover, .ahs-chip:hover { background: var(--hover); color: var(--ink); border-color: hsl(var(--primary)); }
 .ah-chip:active, .ahs-chip:active { background: hsl(var(--border)); color: var(--ink); }
-.ah-chip.yes { background: hsl(var(--primary)); color: var(--accent-ink); font-weight: 700; border-color: hsl(var(--primary) / 0.55); box-shadow: 0 4px 16px hsl(var(--primary) / 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.30); }
+.ah-chip.yes { background: hsl(var(--primary)); color: var(--accent-ink); font-weight: 700; border-color: hsl(var(--primary) / 0.55); }
 .ah-chip.yes:hover { background: hsl(var(--primary) / 0.92); color: var(--accent-ink); }
 .ah-chip.yes:active { background: hsl(var(--primary) / 0.85); color: var(--accent-ink); }
 .ah-chip:focus-visible, .ahs-chip:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
-.ah-chip:disabled, .ahs-chip:disabled { background: var(--surface-3); color: var(--ink-3); border-color: var(--line); box-shadow: none; cursor: default; }
+.ah-chip:disabled, .ahs-chip:disabled { background: var(--surface-3); color: var(--ink-3); border-color: var(--line); cursor: default; }
 .ahs { opacity: 0; transition: opacity .26s ease-out; }
 .ahs.on { opacity: 1; transition-duration: .22s; animation: ahs-in .22s var(--ease); }
 @keyframes ahs-in { from { transform: translateX(16px); } }
@@ -117,7 +116,7 @@
 }
 @media (forced-colors: active) {
   .ah, .ahs { border: 2px solid CanvasText; }
-  .ah-dot { background: CanvasText; box-shadow: none; }
+  .ah-dot { background: CanvasText; }
   .ah-chip, .ahs-chip { border: 1px solid ButtonText; }
 }
 `;

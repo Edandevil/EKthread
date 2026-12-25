@@ -393,8 +393,8 @@
     // Bubble text: Martian Mono (0.7 em per letter), sized to the bubble's line grid.
     const fontPx = (t) => Math.round(CH * t * 0.64 * 2) / 2;
     const colW = (t) => fontPx(t) * 0.7 + 0.35;
-    // Bubble ink on the white paper: dark text; code and links carry the accent (the design system's purple).
-    const TEXT_INK = '#1c1e28', TEXT_ACCENT = '#6d5ce6';
+    // Bubble ink on the white paper: dark text; code and links carry the accent (the design system's primary).
+    const TEXT_INK = '#1c1e28', TEXT_ACCENT = '#22b99a';
     const T = () => clamp(k.P * 0.42, 1.4, 2.4);
     const G = R.glass;
     // Padding inside a bubble. The thinking tag is slim, one line, with its three dots before the words.

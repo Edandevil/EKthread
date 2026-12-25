@@ -1,5 +1,5 @@
   // The card look shared by the Sidekick's own UI (bubbles, the thinking tag, task tags, the step list): the same
-  // stepped corners, white paper, purple edge, glint and Martian Mono as the drawings' cards (ink.js) and the reminders.
+  // stepped corners, white paper, primary edge, glint and Martian Mono as the drawings' cards (ink.js) and the reminders.
   // Canvas can't read var(), so the chrome constants hold the light-theme values of the tokens on :root in
   // desktop.html (shadcn core + extension on .frame in panel.css): GLASS/TEXT/DIM ← card/foreground/muted,
   // ACC/HOT/MID/DEEP ← primary/primary-hi/success/muted-ink, CORAL/NOTE ← destructive/warning. The pen's underlay
@@ -8,7 +8,7 @@
   const R = window.Orvix;
   if (!R || typeof document === 'undefined') return;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const ACC = '#6d5ce6', HOT = '#8a7cf2', MID = '#237040', DEEP = '#6f7484', EDGE = 'rgba(28,30,38,0.20)';
+  const ACC = '#22b99a', HOT = '#3ecfb2', MID = '#237040', DEEP = '#6f7484', EDGE = 'rgba(28,30,38,0.20)';
   const PEN_EDGE = 'rgba(4,12,20,0.65)';
   const GLASS = 'rgba(255,255,255,0.94)', TEXT = '#1c1e28', DIM = '#8b8f9e', CORAL = '#b42318', NOTE = '#a26106';
   const MONO = '"Martian Mono", "Orvix Arabic", ui-monospace, monospace';
@@ -75,7 +75,7 @@
     c.shadowColor = 'rgba(28,30,38,0.26)'; c.shadowBlur = 18; c.shadowOffsetY = 6; c.fill(path);
     c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
     // Quiet elevation on white (design.md §2): a slate hairline by default; an explicit edge is the tinted one
-    // (the thinking tag's purple, a failed tag's red), still without a colored glow.
+    // (the thinking tag's primary, a failed tag's red), still without a colored glow.
     c.strokeStyle = o.edge ? rgba(o.edge, 0.55) : EDGE; c.lineWidth = 1.2; c.stroke(path);
     if (o.glint !== false && w > 28) {
       c.globalAlpha *= 0.55; c.shadowBlur = 0; c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1;
@@ -140,7 +140,7 @@
     c.restore();
   }
 
-  // Sleek rounded pill button: filled is the purple primary with white ink, otherwise white paper with a purple edge.
+  // Sleek rounded pill button: filled is the primary with white ink, otherwise white paper with a primary edge.
   const CHIP_F = `700 11px ${MONO}`, ON_ACCENT = '#ffffff';
   const mix = (a, b, k) => `rgb(${hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * k)).join(',')})`;
   const chipW = (label) => Math.round(textW(label, CHIP_F) + 24);

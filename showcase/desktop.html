@@ -42,13 +42,13 @@
     --foreground: 228 15% 13%;
     --card: 0 0% 100%; --card-foreground: 228 15% 13%;              /* cards */
     --popover: 0 0% 100%; --popover-foreground: 228 15% 13%;        /* tooltip */
-    --primary: 247 73% 63%; --primary-foreground: 0 0% 100%;        /* the Orvix purple */
+    --primary: 167.68 68.95% 42.94%; --primary-foreground: 0 0% 100%;        /* the Orvix primary mint */
     --secondary: 230 37% 97%; --secondary-foreground: 228 15% 13%;  /* softest wells */
     --muted: 231 33% 96%; --muted-foreground: 229 10% 59%;          /* inset wells / muted text */
-    --accent: 251 84% 95%; --accent-foreground: 251 63% 54%;        /* accent tint fills / text on them */
+    --accent: 168 62% 95%; --accent-foreground: 168 76% 27%;        /* accent tint fills / text on them */
     --destructive: 4 76% 40%; --destructive-foreground: 0 0% 100%;
     --border: 230 29% 92%; --input: 230 29% 92%;
-    --ring: 247 73% 63%;
+    --ring: 167.68 68.95% 42.94%;
     /* ---- shadcn/ui radius scale ---- */
     --radius: 12px; --radius-sm: calc(var(--radius) - 4px); --radius-md: var(--radius);
     --radius-lg: calc(var(--radius) + 1px); --radius-xl: calc(var(--radius) + 4px);
@@ -62,11 +62,6 @@
     --warn-soft: hsl(43 90% 92%); --warn-line: hsl(45 78% 82%);
     --info-soft: hsl(188 62% 91%); --info-line: hsl(188 54% 84%);
     --danger-soft: hsl(9 88% 94%); --danger-line: hsl(8 75% 87%);
-    /* ---- elevation: floating cards need more lift than in-window cards ---- */
-    --shadow-card: 0 8px 22px hsl(228 30% 10% / 0.10);
-    --shadow-pop: 0 14px 38px hsl(228 30% 10% / 0.26), 0 2px 6px hsl(228 30% 10% / 0.10);
-    --shadow-frame: 0 18px 46px hsl(228 30% 10% / 0.28);
-    --ring-halo: 0 0 0 2px hsl(var(--primary) / 0.28);
     /* ---- aliases: the shared semantic names, computed from the core above ---- */
     --ink: hsl(var(--foreground)); --ink-2: hsl(var(--foreground-secondary)); --ink-3: hsl(var(--muted-foreground));
     --bg: hsl(var(--background));
@@ -75,8 +70,8 @@
     /* cards float over arbitrary screen content: a touch of glass, but still light */
     --panel: hsl(var(--card) / 0.95); --panel-hi: hsl(var(--secondary));
     --line: hsl(var(--border)); --line-hi: hsl(var(--border-strong)); --line-hot: hsl(var(--primary));
-    --accent-soft: hsl(var(--accent)); --accent-line: hsl(253 79% 89%);
-    --accent-ink: hsl(var(--primary-foreground)); --accent-lo: hsl(var(--accent-foreground)); --accent-hi: hsl(252 84% 71%);
+    --accent-soft: hsl(var(--accent)); --accent-line: hsl(168 58% 85%);
+    --accent-ink: hsl(var(--primary-foreground)); --accent-lo: hsl(var(--accent-foreground)); --accent-hi: hsl(168 70% 36%);
     --ok: hsl(var(--success)); --warn: hsl(var(--warning)); --danger: hsl(var(--destructive));
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
     --sans: "Segoe UI Variable", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Orvix Arabic", system-ui, sans-serif;

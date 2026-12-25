@@ -31,13 +31,13 @@
   --background: 228 33% 97%; --foreground: 228 15% 13%;
   --card: 0 0% 100%; --card-foreground: 228 15% 13%;
   --popover: 0 0% 100%; --popover-foreground: 228 15% 13%;
-  --primary: 247 73% 63%; --primary-foreground: 0 0% 100%;
+  --primary: 167.68 68.95% 42.94%; --primary-foreground: 0 0% 100%;
   --secondary: 230 37% 97%; --secondary-foreground: 228 15% 13%;
   --muted: 231 33% 96%; --muted-foreground: 229 10% 59%;
-  --accent: 251 84% 95%; --accent-foreground: 251 63% 54%;
+  --accent: 168 62% 95%; --accent-foreground: 168 76% 27%;
   --destructive: 4 76% 40%; --destructive-foreground: 0 0% 100%;
   --border: 230 29% 92%; --input: 230 29% 92%;
-  --ring: 247 73% 63%;
+  --ring: 167.68 68.95% 42.94%;
   /* Layer 2 — Orvix extension */
   --foreground-secondary: 228 9% 32%;
   --border-strong: 229 24% 86%;
@@ -49,9 +49,6 @@
   --edge-hi: 0 0% 100%;                                           /* the 1px top highlight on white cards */
   --btn-dark: rgba(15, 23, 42, 0.92);                             /* the one near-black button style */
   --btn-dark-hi: rgba(30, 41, 59, 0.95);                          /* its hover */
-  --shadow-card: 0 8px 22px hsl(228 30% 10% / 0.05);
-  --shadow-pop: 0 12px 30px hsl(228 30% 10% / 0.12);
-  --shadow-frame: 0 24px 60px hsl(228 30% 10% / 0.16);
   --radius: 12px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sans: "Segoe UI Variable", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Orvix Arabic", system-ui, sans-serif;
@@ -64,11 +61,10 @@
   --hover: hsl(var(--muted));
   --panel: hsl(var(--card)); --panel-hi: hsl(var(--secondary));
   --line: hsl(var(--border)); --line-hi: hsl(var(--border-strong)); --line-hot: hsl(var(--primary));
-  --accent-soft: hsl(var(--accent)); --accent-line-tok: hsl(253 79% 89%); --accent-line: var(--accent-line-tok);
-  --accent-ink: hsl(var(--primary-foreground)); --accent-lo: hsl(var(--accent-foreground)); --accent-hi: hsl(252 84% 71%);
+  --accent-soft: hsl(var(--accent)); --accent-line-tok: hsl(168 58% 85%); --accent-line: var(--accent-line-tok);
+  --accent-ink: hsl(var(--primary-foreground)); --accent-lo: hsl(var(--accent-foreground)); --accent-hi: hsl(168 70% 36%);
   --ok: hsl(var(--success)); --warn: hsl(var(--warning)); --danger: hsl(var(--destructive));
   --btn-dark-ink: hsl(var(--primary-foreground));
-  --ring-halo: 0 0 0 2px hsl(247 73% 63% / 0.28);
   --r-card: 13px; --r-btn: 10px; --r-tile: 12px; --r-pill: 999px;
   --gut: 16px; --step: 10px; --group: 20px;
   --t-head: 13.5px; --t-body: 12.5px; --t-small: 11.5px;

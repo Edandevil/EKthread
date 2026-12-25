@@ -20,7 +20,7 @@ export const store = {
     pg: {}, per: {}, base: {}, mtab: 'facts', tabs: {}, q: '', bindShown: new Set(),
     hubView: null, taskTab: 'tasks', taskDetail: null, taskStep: 3, taskRole: 'single', taskRunning: true, side: true,
     learnTab: 'facts', lastSettings: 'model', askDraft: '', full: false, chat: {}, chatReplies: 0,
-    tdTab: 'review', rateForm: {},
+    tdTab: 'review', rateForm: {}, feedback: {}, tdSides: { left: 0, right: 0 },
   },
   open: null, // window animation state from Rust: { fromBottom } | { shutting } | { shut }
   note: null, // { text, bad, copy } banner
@@ -48,6 +48,8 @@ export const invoke = (cmd, args) => (TAURI() ?? previewInvoke)?.(cmd, args);
 export const send = (msg) => { try { invoke('sidecar_send', { msg }); } catch {} };
 export const hidePanel = () => { try { invoke('panel_hide'); } catch {} };
 export const minimizePanel = () => { try { invoke('panel_minimize'); } catch {} };
+// Moves the panel window: the header is its titlebar (the window has no native frame).
+export const dragPanel = () => { try { const r = invoke('drag_window'); r?.catch?.(() => {}); } catch {} };
 // The titlebar's sidebar toggle: only meaningful where the sidebar exists (settings pages).
 export const toggleSide = () => { store.ui.side = !store.ui.side; disarm(); emit(); };
 

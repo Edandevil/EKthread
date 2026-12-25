@@ -14,7 +14,6 @@
   border-radius: 16px; border: 1px solid var(--line-hot);
   background: var(--panel); box-sizing: border-box;
   font: 400 13px/1.6 var(--sans); color: var(--ink);
-  box-shadow: var(--shadow-frame), inset 0 1px 0 hsl(var(--edge-hi) / 0.85);
   backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
   opacity: 0; transform: translateX(-8px) scale(.98); transform-origin: top left;
   transition: opacity .18s var(--ease), transform .18s var(--ease); pointer-events: auto; cursor: default; overflow: hidden; }
@@ -23,7 +22,7 @@
 .rp-head { display: flex; align-items: center; gap: 9px; padding: 10px 10px 9px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); cursor: grab; touch-action: none; user-select: none; }
 .rp.drag .rp-head { cursor: grabbing; }
 .rp.drag { transition: none; }
-.rp-dot { width: 7px; height: 7px; border-radius: 999px; background: hsl(var(--live)); box-shadow: 0 0 8px hsl(var(--live) / 0.55); flex: none; }
+.rp-dot { width: 7px; height: 7px; border-radius: 999px; background: hsl(var(--live)); flex: none; }
 .rp.busy .rp-dot { animation: rp-blink 1.1s ease-in-out infinite; }
 .rp-status { flex: 1; font-size: 11px; font-weight: 600; line-height: 1.3; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
